@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Huis 1935 in 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@600;700&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: rustig en technisch, als een tekening op de tekentafel van de gemeente-architect
+   IDEA: de bouwvergunningstekening van 23 mei 1935, opgebouwd als witte maquette
+   PICTURE: het 3D-huis vult het scherm; meubels zijn gekleurde blokjes die je verschuift
+   COLOUR and TYPE: papierwit en inktzwart, één blauwe potloodkleur; Josefin Sans (jaren-30 lettering) + Work Sans
+   LAYOUT: bovenbalk met verdiepingen, model groot, meubeldok onder (rechts op brede schermen) */
+:root{color-scheme:light;--paper:#f4f3ee;--ink:#17191c;--muted:#5d6065;--line:#d8d5cc;--panel:#ffffff;--accent:#2152c4;--accent-ink:#ffffff;--scene:#e6e4dc;--ground:#7f8f6a;--road:#8d8f92;--danger:#b3261e}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--paper:#121418;--ink:#ecebe6;--muted:#a3a6ab;--line:#2c3036;--panel:#1a1d22;--accent:#8aabff;--accent-ink:#0b1020;--scene:#0f1114;--ground:#33402f;--road:#3b3e43;--danger:#ff8a80}}
+:root[data-theme=dark]{color-scheme:dark;--paper:#121418;--ink:#ecebe6;--muted:#a3a6ab;--line:#2c3036;--panel:#1a1d22;--accent:#8aabff;--accent-ink:#0b1020;--scene:#0f1114;--ground:#33402f;--road:#3b3e43;--danger:#ff8a80}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Work Sans",system-ui,sans-serif;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2.5px solid var(--accent);outline-offset:2px}
+.app{height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px max(3vw,12px);border-bottom:1px solid var(--line);background:var(--paper)}
+.ttl h1{font:700 22px/1.05 "Josefin Sans",sans-serif;margin:0}
+.ttl p{margin:3px 0 0;font-size:13px;color:var(--muted)}
+.seg{display:flex;border:1.5px solid var(--ink);border-radius:999px;overflow:hidden;margin-left:auto}
+.seg button{border:0;background:none;padding:0 13px;min-height:42px;font-weight:600;font-size:14px;white-space:nowrap}
+.seg button+button{border-left:1.5px solid var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.acts{display:flex;gap:6px}
+.ib{min-width:44px;min-height:44px;border:1.5px solid var(--line);background:var(--panel);border-radius:12px;font-weight:600;font-size:14px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.ib:disabled{opacity:.4;cursor:default}
+.ib svg{width:20px;height:20px}
+#stage{position:relative;overflow:hidden;background:var(--scene)}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.float{position:absolute;top:10px;left:10px;right:10px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}
+.float>*{pointer-events:auto}
+.chip{border:1.5px solid var(--line);background:var(--panel);border-radius:999px;min-height:40px;padding:0 14px;font-size:14px;font-weight:600}
+.chip[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.cutc{display:flex;align-items:center;gap:8px;background:var(--panel);border:1.5px solid var(--line);border-radius:999px;padding:0 14px;min-height:40px;font-size:14px}
+.cutc[hidden]{display:none}
+.cutc input{width:110px;accent-color:var(--accent)}
+.cutc output{font-variant-numeric:tabular-nums;white-space:nowrap;width:3.4em}
+.tip{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 14px;border-radius:999px;font-size:14px;max-width:calc(100% - 24px);text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+.tip.on{opacity:.92}
+.err{position:absolute;inset:auto 16px 16px;background:var(--panel);border:1.5px solid var(--danger);padding:12px 16px;border-radius:12px}
+.dock{border-top:1px solid var(--line);background:var(--panel);padding:10px max(3vw,12px) calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;max-height:42dvh;overflow:auto}
+.sel{border:1.5px solid var(--accent);border-radius:16px;padding:10px 12px;display:grid;gap:8px}
+.sel[hidden]{display:none}
+.selh{display:flex;align-items:center;gap:8px}
+.selh strong{font:700 18px/1.1 "Josefin Sans",sans-serif;flex:1}
+.selh .ib{min-height:36px;min-width:36px;border-radius:10px}
+.dims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.dims label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
+.dims input{width:100%;min-height:40px;font-size:16px;border:1.5px solid var(--line);border-radius:10px;padding:0 8px;background:var(--paper);text-align:right;font-variant-numeric:tabular-nums}
+.selb{display:flex;flex-wrap:wrap;gap:6px}
+.selb button{flex:1 1 auto;min-height:42px;border:1.5px solid var(--line);background:var(--paper);border-radius:10px;font-size:14px;font-weight:600;padding:0 10px;white-space:nowrap}
+.selb .danger{color:var(--danger);border-color:currentColor}
+.cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.cats::-webkit-scrollbar{display:none}
+.cats button{flex:none;min-height:38px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:none;font-size:14px;font-weight:600}
+.cats button[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.items{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.it{flex:none;width:104px;display:grid;justify-items:center;gap:2px;padding:8px 6px;border:1.5px solid var(--line);border-radius:14px;background:var(--paper);font-size:13px;line-height:1.2;text-align:center}
+.it:active{border-color:var(--accent)}
+.it svg{width:40px;height:40px}
+.it small{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{margin:0;font-size:13px;color:var(--muted)}
+.modal{position:fixed;inset:0;background:rgba(10,12,15,.5);display:grid;place-items:center;padding:16px;z-index:10}
+.modal[hidden]{display:none}
+.card{background:var(--panel);border-radius:18px;max-width:540px;width:100%;max-height:86dvh;overflow:auto;padding:20px 22px}
+.card h2{font:700 26px/1.1 "Josefin Sans",sans-serif;margin:0 0 10px}
+.card p,.card li{font-size:16px}
+.card ul{padding-left:20px;margin:8px 0}
+.card textarea{width:100%;height:150px;font:13px/1.4 ui-monospace,Menlo,monospace;border:1.5px solid var(--line);border-radius:10px;padding:10px;background:var(--paper)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.row .ib{flex:1 1 auto}
+.ib.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.ib.warn{color:var(--danger);border-color:currentColor}
+@media(max-width:600px){.seg{order:3;width:100%}.seg button{flex:1 1 auto;padding:0 6px;font-size:13px}.ttl h1{font-size:20px}.acts{margin-left:auto}}
+@media(min-width:900px){.app{grid-template-columns:minmax(0,1fr) 360px;grid-template-rows:auto minmax(0,1fr)}.top{grid-column:1/-1}.dock{grid-row:2;grid-column:2;border-top:0;border-left:1px solid var(--line);max-height:none}.items{flex-wrap:wrap;overflow:visible}.it{width:calc(50% - 4px);grid-template-columns:40px 1fr;justify-items:start;text-align:left;align-items:center;column-gap:10px}.it svg{grid-row:span 2}.cats{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.tip{transition:none}}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1.5px solid var(--ink);border-radius:14px;overflow:hidden}
+.tools button{border:0;background:none;min-height:44px;font-weight:600;font-size:14px;padding:0 4px}
+.tools button+button{border-left:1.5px solid var(--ink)}
+.tools button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.pane[hidden]{display:none}
+.pane{display:grid;gap:8px}
+.hint{margin:0;font-size:14px;color:var(--muted)}
+.frow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.frow label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
+.frow input[type=number]{width:84px;min-height:40px;font-size:16px;border:1.5px solid var(--line);border-radius:10px;padding:0 8px;background:var(--paper);text-align:right;font-variant-numeric:tabular-nums}
+.frow input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
+.btn{min-height:42px;border:1.5px solid var(--line);background:var(--paper);border-radius:10px;font-size:14px;font-weight:600;padding:0 12px;white-space:nowrap}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--danger);border-color:currentColor}
+.sw{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sw button{width:36px;height:36px;border-radius:50%;border:2px solid var(--line);padding:0}
+.sw button[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:2px}
+.sw input[type=color]{width:44px;height:38px;border:1.5px solid var(--line);border-radius:10px;padding:2px;background:var(--paper)}
+.fin{display:flex;flex-wrap:wrap;gap:6px}
+.fin button{min-height:38px;border-radius:999px;border:1.5px solid var(--line);background:none;font-size:14px;font-weight:600;padding:0 12px;display:inline-flex;align-items:center;gap:6px}
+.fin button i{width:16px;height:16px;border-radius:4px;display:inline-block;border:1px solid rgba(0,0,0,.2)}
+.fin button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.sub{font:700 15px/1.2 "Josefin Sans",sans-serif;margin:4px 0 0}
+.selcol{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+.selcol input{width:44px;height:36px;border:1.5px solid var(--line);border-radius:10px;padding:2px;background:var(--paper)}
+[hidden]{display:none!important}
+.dock>*{flex-shrink:0}
+.tools{position:sticky;top:-10px;z-index:2;background:var(--panel)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="ttl">
+      <h1>Van Reede Ginkellaan</h1>
+      <p>Burgerwoonhuis · tekening 23 mei 1935 · schaal 1:100</p>
+    </div>
+    <div class="seg" role="group" aria-label="Verdieping">
+      <button type="button" data-m="-1" aria-pressed="false">Kelder</button>
+      <button type="button" data-m="0" aria-pressed="true">Begane grond</button>
+      <button type="button" data-m="1" aria-pressed="false">Verdieping</button>
+      <button type="button" data-m="huis" aria-pressed="false">Heel huis</button>
+    </div>
+    <div class="acts">
+      <button type="button" class="ib" id="undo" title="Ongedaan maken (Ctrl+Z)" aria-label="Ongedaan maken" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+      <button type="button" class="ib" id="saveB">Bewaren</button>
+      <button type="button" class="ib" id="helpB" aria-label="Uitleg">?</button>
+    </div>
+  </header>
+  <main id="stage">
+    <div class="float">
+      <button type="button" class="chip" id="v3d" aria-pressed="true">Schuin</button>
+      <button type="button" class="chip" id="vtop" aria-pressed="false">Bovenaf</button>
+      <button type="button" class="chip" id="colB" aria-pressed="true">Botsen: aan</button>
+      <label class="cutc" id="cutWrap">Muurhoogte <input type="range" id="cut" min="0.5" max="2.8" step="0.1" value="1.5"><output id="cutO">1,5 m</output></label>
+    </div>
+    <div class="tip" id="tip" role="status" aria-live="polite"></div>
+  </main>
+  <aside class="dock">
+    <div class="tools" role="group" aria-label="Gereedschap">
+      <button type="button" data-t="meubel" aria-pressed="true">Meubels</button>
+      <button type="button" data-t="muur" aria-pressed="false">Muren</button>
+      <button type="button" data-t="deur" aria-pressed="false">Deuren</button>
+      <button type="button" data-t="verf" aria-pressed="false">Verf</button>
+    </div>
+
+    <div class="sel" id="sel" hidden>
+      <div class="selh"><strong id="selN">Meubel</strong><button type="button" class="ib" data-x aria-label="Selectie sluiten">×</button></div>
+      <div class="dims">
+        <label>B <input id="dW" type="number" inputmode="numeric" min="5" max="800" step="1" aria-label="Breedte in cm"></label>
+        <label>D <input id="dD" type="number" inputmode="numeric" min="5" max="800" step="1" aria-label="Diepte in cm"></label>
+        <label>H <input id="dH" type="number" inputmode="numeric" min="1" max="300" step="1" aria-label="Hoogte in cm"></label>
+      </div>
+      <div class="selb">
+        <button type="button" data-r="90">↺ 90°</button>
+        <button type="button" data-r="15">↺ 15°</button>
+        <button type="button" data-r="-15">↻ 15°</button>
+        <button type="button" data-r="-90">↻ 90°</button>
+        <label class="selcol">Kleur <input type="color" id="fC" aria-label="Kleur van het meubel"></label>
+        <button type="button" id="dup">Dupliceer</button>
+        <button type="button" id="del" class="danger">Verwijder</button>
+      </div>
+    </div>
+
+    <div class="sel" id="wsel" hidden>
+      <div class="selh"><strong id="wN">Muur</strong><button type="button" class="ib" data-x aria-label="Selectie sluiten">×</button></div>
+      <p class="hint" id="wInfo"></p>
+      <div class="frow" id="wDims">
+        <label>Dikte <input id="wT" type="number" inputmode="numeric" min="5" max="60" step="1"> cm</label>
+        <label>Hoogte <input id="wH" type="number" inputmode="numeric" min="20" max="300" step="1"> cm</label>
+      </div>
+      <div class="frow">
+        <label class="selcol">Kleur <input type="color" id="wC" aria-label="Kleur van de muur"></label>
+        <button type="button" class="btn" id="wDoor">Deur erin</button>
+        <button type="button" class="btn danger" id="wDel">Verwijder</button>
+      </div>
+    </div>
+
+    <div class="sel" id="dsel" hidden>
+      <div class="selh"><strong>Deur</strong><button type="button" class="ib" data-x aria-label="Selectie sluiten">×</button></div>
+      <div class="frow">
+        <label>Breedte <input id="dsW" type="number" inputmode="numeric" min="50" max="250" step="1"> cm</label>
+        <label>Hoogte <input id="dsH" type="number" inputmode="numeric" min="150" max="260" step="1"> cm</label>
+      </div>
+      <div class="frow">
+        <button type="button" class="btn" id="dFlip">Draairichting wisselen</button>
+        <button type="button" class="btn" data-mv="-10">← 10 cm</button>
+        <button type="button" class="btn" data-mv="10">10 cm →</button>
+        <button type="button" class="btn danger" id="dDel">Verwijder</button>
+      </div>
+    </div>
+
+    <div class="pane" id="p-meubel">
+      <div class="cats" id="cats" role="tablist" aria-label="Soort meubel"></div>
+      <div class="items" id="items"></div>
+    </div>
+
+    <div class="pane" id="p-muur" hidden>
+      <p class="hint" id="muurHint">Tik het beginpunt van de muur en daarna het eindpunt. Je tekent door tot je op Klaar tikt.</p>
+      <div class="frow">
+        <label>Dikte <input id="nT" type="number" inputmode="numeric" min="5" max="60" step="1" value="10"> cm</label>
+        <label>Hoogte <input id="nH" type="number" inputmode="numeric" min="20" max="300" step="1" placeholder="tot plafond"> cm</label>
+        <label><input type="checkbox" id="nO" checked> Haaks</label>
+        <button type="button" class="btn pri" id="nDone">Klaar</button>
+      </div>
+    </div>
+
+    <div class="pane" id="p-deur" hidden>
+      <p class="hint">Tik op een muur (bestaand of nieuw) waar de deur moet komen.</p>
+      <div class="frow">
+        <label>Breedte <input id="ndW" type="number" inputmode="numeric" min="50" max="250" step="1" value="83"> cm</label>
+        <label>Hoogte <input id="ndH" type="number" inputmode="numeric" min="150" max="260" step="1" value="211"> cm</label>
+      </div>
+    </div>
+
+    <div class="pane" id="p-verf" hidden>
+      <p class="hint">Kies een kleur en tik op een muur. Tik op een vloer om de gekozen vloer te leggen.</p>
+      <p class="sub">Muurkleur</p>
+      <div class="sw" id="pal"></div>
+      <p class="sub">Vloer</p>
+      <div class="fin" id="fins"></div>
+      <div class="frow">
+        <button type="button" class="btn" id="allW">Alle muren op deze verdieping</button>
+        <button type="button" class="btn" id="allF">Alle vloeren op deze verdieping</button>
+      </div>
+    </div>
+    <p class="note">Maten in centimeters. Geschreven maten van de tekening zijn exact overgenomen; wat niet gemaatvoerd is, is opgemeten op de scan (±3 cm).</p>
+  </aside>
+</div>
+
+<div class="modal" id="helpM" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="helpT">
+    <h2 id="helpT">Zo werkt het</h2>
+    <ul>
+      <li><b>Meubels:</b> tik een meubel in de lijst; het verschijnt midden in beeld. Sleep het naar zijn plek. Tik een geplaatst meubel om het te draaien, de maat of kleur te wijzigen of te verwijderen.</li>
+      <li><b>Botsen aan:</b> meubels kunnen niet door muren en andere meubels; sleep tegen een muur en ze sluiten er precies op aan. Zet het uit om vrij te schuiven.</li>
+      <li><b>Muren:</b> tik begin- en eindpunt. Punten springen naar 5 cm, naar bestaande muurvlakken en naar eindpunten van je eigen muren. Met Haaks blijven muren recht.</li>
+      <li><b>Deuren:</b> tik op een muur. Tik daarna op de deur om de breedte, draairichting of plek aan te passen.</li>
+      <li><b>Verf:</b> tik op muren voor kleur en op vloeren voor een vloer. Tik in de meubelstand op een muur om hem te kiezen: je kunt dan ook bestaande muren slopen.</li>
+      <li>Camera: één vinger draait, twee vingers zoomen en schuiven. <b>Bovenaf</b> geeft een plattegrond. Toetsen: R draait, Delete verwijdert, Ctrl+Z maakt ongedaan, Esc stopt.</li>
+      <li>Alles wordt in deze browser bewaard. Via <b>Bewaren</b> kopieer je het als tekst voor een ander apparaat.</li>
+    </ul>
+    <div class="row"><button type="button" class="ib pri" data-close>Begrepen</button></div>
+  </div>
+</div>
+
+<div class="modal" id="saveM" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="saveT">
+    <h2 id="saveT">Bewaren en overzetten</h2>
+    <p>Je ontwerp (meubels, muren, deuren, kleuren) staat automatisch in deze browser. Voor een ander apparaat: kopieer de tekst hieronder en plak hem daar terug in dit vak.</p>
+    <textarea id="json" spellcheck="false" aria-label="Ontwerp als tekst"></textarea>
+    <div class="row">
+      <button type="button" class="ib pri" id="copyB">Kopieer</button>
+      <button type="button" class="ib" id="loadB">Laad uit tekst</button>
+      <button type="button" class="ib" id="restB">Gesloopte muren terug</button>
+      <button type="button" class="ib warn" id="wipeB">Alles wissen</button>
+      <button type="button" class="ib" data-close>Sluiten</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/BufferGeometryUtils.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const stage = $('#stage');
+if (!window.THREE || !THREE.OrbitControls || !THREE.BufferGeometryUtils) {
+  stage.insertAdjacentHTML('beforeend', '<p class="err">Het 3D-model kon niet laden. Open de pagina opnieuw als je weer verbinding hebt.</p>');
+} else {
+const V = THREE.Vector3;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FL = 3.0; // verdiepingshoogte (3,00 m + P op de doorsnede)
+
+/* ---------- renderer, camera ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.localClippingEnabled = true;
+stage.prepend(renderer.domElement);
+const canvas = renderer.domElement;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 300);
+
+/* ---------- materialen ---------- */
+const cut = new THREE.Plane(new V(0, -1, 0), 1000);
+const M = (color, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: .88, metalness: 0, clippingPlanes: [cut], clipShadows: true }, o));
+const inkMat = new THREE.MeshBasicMaterial({ color: 0x24272c, side: THREE.BackSide, clippingPlanes: [cut] });
+const WALLC = '#f2f0ea';
+const mat = {
+  wall: M(WALLC), roof: M(0x6e4034), plinth: M(0x7a3e2c), brick: M(0x8c4a36),
+  glass: M(0xa9cbe0, { transparent: true, opacity: .35, roughness: .15, depthWrite: false }),
+  slab: M(0xd9d4c8), stair: M(0x93704f), fixture: M(0xd8d2c6), flat: M(0x55595f), dark: M(0x1d1e21), door: M(0x5b3a26), frame: M(0xfbfaf6)
+};
+const wmc = {}; const WM = c => wmc[c] || (wmc[c] = M(c));
+function tex(draw) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  draw(c.getContext('2d'), 256);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t;
+}
+const woodT = tex((g, s) => { const n = 8, h = s / n; for (let i = 0; i < n; i++) { g.fillStyle = `hsl(${28 + (i * 7) % 6},${38 + (i * 13) % 8}%,${60 + (i * 29) % 8}%)`; g.fillRect(0, i * h, s, h); g.fillStyle = 'rgba(70,40,15,.28)'; g.fillRect(0, i * h, s, 2); g.fillRect((i * 89) % s, i * h, 2, h); } });
+const tileT = tex((g, s) => { const n = 4, h = s / n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { g.fillStyle = (i + j) % 2 ? '#d9d4c9' : '#c6bfb1'; g.fillRect(i * h, j * h, h, h); } g.fillStyle = 'rgba(80,70,60,.35)'; for (let i = 0; i <= n; i++) { g.fillRect(i * h - 1, 0, 2, s); g.fillRect(0, i * h - 1, s, 2); } });
+const concT = tex((g, s) => { g.fillStyle = '#bdb8ae'; g.fillRect(0, 0, s, s); for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(0,0,0,${(i * 37 % 7) / 100})`; g.fillRect((i * 73) % s, (i * 151) % s, 2, 2); } });
+const FIN = [['wood', 'Eiken', woodT, '#ffffff', '#d7b48a'], ['noten', 'Noten', woodT, '#8a6a52', '#8a6448'], ['grijs', 'Grijs eiken', woodT, '#b9b4ab', '#b3a796'], ['tile', 'Tegels', tileT, '#ffffff', '#cfc8bb'], ['conc', 'Beton', concT, '#ffffff', '#bdb8ae'], ['effen', 'Effen in muurkleur', null, null, null]];
+const fmCache = {};
+function floorMatFor(key, color) {
+  const k = key === 'effen' ? 'effen' + color : key; if (fmCache[k]) return fmCache[k];
+  const f = FIN.find(x => x[0] === key) || FIN[0];
+  return fmCache[k] = new THREE.MeshStandardMaterial({ map: f[2] || null, color: key === 'effen' ? color : f[3], roughness: key === 'tile' ? .6 : .8, clippingPlanes: [cut], clipShadows: true });
+}
+
+/* ---------- bouwhulpen ---------- */
+const bundle = () => ({ s: [], g: [] });
+const B0 = bundle(), B1 = bundle(), BR = bundle();
+const ROOF = [], PL = [], ST = [], FX0 = [], SLAB = [], DK = [], BR0 = [], STN = [], DR = [], HS = [];
+function addBox(L, x1, x2, y1, y2, z1, z2) {
+  if (x2 - x1 < .001 || y2 - y1 < .001 || z2 - z1 < .001) return;
+  const g = new THREE.BoxGeometry(x2 - x1, y2 - y1, z2 - z1);
+  g.translate((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2); L.push(g);
+}
+const D = (a, b, t = 2.2) => ({ a, b, s: 0, t });
+const W = (a, b, s = .8, t = 2.3) => ({ a, b, s, t, glass: true });
+// Bestaande muren komen in een register: ze zijn te kiezen, te verven, te slopen en krijgen deuren.
+const REG = [];
+function wallRun(L, axis, a1, a2, c1, c2, y0, h, ops = []) {
+  if (L === BR) { buildRun(L, { axis, a1, a2, c1, c2, y0, h }, ops); return; }
+  REG.push({ id: 'r' + REG.length, lv: L === B1 ? 1 : 0, axis, a1, a2, c1, c2, y0, h, ops });
+}
+function buildRun(L, w, ops, coll) {
+  const { axis, a1, a2, c1, c2, y0, h } = w;
+  const put = (a, b, ya, yb) => axis === 'x' ? addBox(L.s, a, b, y0 + ya, y0 + yb, c1, c2) : addBox(L.s, c1, c2, y0 + ya, y0 + yb, a, b);
+  const mid = (c1 + c2) / 2; let cur = a1;
+  const solid = (a, b) => { if (coll && b - a > .005) coll.push(axis === 'x' ? aabb(a, b, c1, c2) : aabb(c1, c2, a, b)); };
+  for (const o of ops.slice().sort((p, q) => p.a - q.a)) {
+    put(cur, o.a, 0, h); solid(cur, o.a);
+    if (o.s > 0) { put(o.a, o.b, 0, o.s); solid(o.a, o.b); }
+    if (o.t < h) put(o.a, o.b, o.t, h);
+    if (o.glass) axis === 'x' ? addBox(L.g, o.a, o.b, y0 + o.s, y0 + o.t, mid - .012, mid + .012) : addBox(L.g, mid - .012, mid + .012, y0 + o.s, y0 + o.t, o.a, o.b);
+    cur = Math.max(cur, o.b);
+  }
+  put(cur, a2, 0, h); solid(cur, a2);
+}
+function segBox(L, p1, p2, t, y1, y2) {
+  const dx = p2[0] - p1[0], dz = p2[1] - p1[1], len = Math.hypot(dx, dz);
+  const g = new THREE.BoxGeometry(len, y2 - y1, t);
+  g.rotateY(Math.atan2(-dz, dx)); g.translate((p1[0] + p2[0]) / 2, (y1 + y2) / 2, (p1[1] + p2[1]) / 2); L.push(g);
+}
+function shapeXZ(L, pts, y0, h) {
+  const s = new THREE.Shape(); pts.forEach((p, i) => i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1]));
+  const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false });
+  g.rotateX(Math.PI / 2); g.translate(0, y0 + h, 0); L.push(g); return g;
+}
+function mergeGeo(list) { return THREE.BufferGeometryUtils.mergeBufferGeometries(list.map(x => x.index ? x.toNonIndexed() : x)); }
+function merged(list, m, back, shadow = true) {
+  const grp = new THREE.Group(); if (!list.length) return grp;
+  const g = mergeGeo(list);
+  const a = new THREE.Mesh(g, m); a.castShadow = shadow; a.receiveShadow = true; grp.add(a);
+  if (back) grp.add(new THREE.Mesh(g, back));
+  return grp;
+}
+// botsvlakken (2D, bovenaanzicht)
+const aabb = (x1, x2, z1, z2) => ({ cx: (x1 + x2) / 2, cz: (z1 + z2) / 2, ax: [1, 0], bx: [0, 1], e1: (x2 - x1) / 2, e2: (z2 - z1) / 2 });
+const obb = (cx, cz, ux, uz, e1, e2) => ({ cx, cz, ax: [ux, uz], bx: [-uz, ux], e1, e2 });
+const STATIC = { '-1': [], 0: [], 1: [] };
+function staticColl(list, lv) { const f = lv === -1 ? -2 : lv * FL; for (const g of list) { g.computeBoundingBox(); const b = g.boundingBox; if (b.min.y < f + .6 && b.max.y > f + .04) STATIC[lv].push(aabb(b.min.x, b.max.x, b.min.z, b.max.z)); } }
+
+/* =====================================================================
+   MAATVOERING — afgeleid van de tekening van 23 mei 1935
+   Geschreven maten zijn leidend; muurdiktes volgen uit de maatketens:
+   8,45 = 4,50 + 3,30 + 0,65  en  7,60 = 4,20 + 2,75 + 0,65  →  buitenmuur 0,25, binnenmuur 0,15.
+   9,68 = 5,05 + 3,82 + 2×0,25 + 0,31  →  scheidingswand woonkamer/voorkamer 0,31.
+   3,20 = 3,00 + 0,20 (aanbouw)  ·  6,38 = 0,20 + 1,98 + 0,20 + 3,80 + 0,20.
+   Verdieping, schoorsteen, keuken en bijkeuken zijn leeggehaald (verbouwing).
+   ===================================================================== */
+const TE = .25, TERR = -.28, IH = 2.78;
+
+const O = [[-0.30, 2.92], [0.80, 5.45], [4.225, 9.0], [7.65, 5.45], [8.75, 2.92]];
+function innerProfile(P, d) {
+  const segs = [];
+  for (let i = 0; i < P.length - 1; i++) { const [x1, y1] = P[i], [x2, y2] = P[i + 1], L = Math.hypot(x2 - x1, y2 - y1), tx = (x2 - x1) / L, ty = (y2 - y1) / L; segs.push({ p: [x1 + ty * d, y1 - tx * d], t: [tx, ty] }); }
+  const inter = (s1, s2) => { const [px, py] = s1.p, [qx, qy] = s2.p, [ax, ay] = s1.t, [bx, by] = s2.t, den = -ax * by + ay * bx, rx = qx - px, ry = qy - py, a = (-rx * by + ry * bx) / den; return [px + ax * a, py + ay * a]; };
+  const atY = (s, y) => { const a = (y - s.p[1]) / s.t[1]; return [s.p[0] + s.t[0] * a, y]; };
+  const pts = [atY(segs[0], P[0][1])];
+  for (let i = 0; i < segs.length - 1; i++) pts.push(inter(segs[i], segs[i + 1]));
+  pts.push(atY(segs[segs.length - 1], P[P.length - 1][1]));
+  return pts;
+}
+const I = innerProfile(O, 0.16);
+const yIn = x => { for (let i = 0; i < I.length - 1; i++) { const a = I[i], b = I[i + 1]; if (x >= a[0] && x <= b[0]) return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return O[0][1]; };
+const arc = (cx, cy, r, n = 24) => { const a = []; for (let i = 0; i <= n; i++) { const t = Math.PI - Math.PI * i / n; a.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]); } return a; };
+function extrudeXY(L, pts, z1, z2, holes = []) { const s = new THREE.Shape(); pts.forEach((p, i) => i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1])); for (const h of holes) { const p = new THREE.Path(); h.forEach((q, i) => i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1])); s.holes.push(p); } const g = new THREE.ExtrudeGeometry(s, { depth: z2 - z1, bevelEnabled: false }); g.translate(0, 0, z1); L.push(g); }
+function hearth(corner, p1, p2) {
+  shapeXZ(B0.s, [corner, p1, p2], 0, IH);
+  const mx = (p1[0] + p2[0]) / 2, mz = (p1[1] + p2[1]) / 2; let nx = mx - corner[0], nz = mz - corner[1]; const nl = Math.hypot(nx, nz); nx /= nl; nz /= nl;
+  let ux = p2[0] - p1[0], uz = p2[1] - p1[1]; const ul = Math.hypot(ux, uz); ux /= ul; uz /= ul;
+  const at = (u, n) => [mx + ux * u + nx * n, mz + uz * u + nz * n];
+  segBox(BR0, at(-.42, .02), at(.42, .02), .04, 0, 1.0);
+  segBox(DK, at(-.27, .045), at(.27, .045), .01, .06, .72);
+  segBox(B0.s, at(-.5, .08), at(.5, .08), .16, 1.0, 1.07);
+  segBox(STN, at(-.5, .25), at(.5, .25), .46, 0, .03);
+}
+
+/* ---------- BEGANE GROND ---------- */
+wallRun(B0, 'x', 0, 8.45, 0, TE, 0, FL, [{ a: .65, b: 2.06, s: 0, t: 2.30, glass: true }, D(5.91, 6.80)]);
+wallRun(B0, 'z', 0, 5.61, 0, TE, 0, FL, [W(1.51, 3.68, .55, 2.40)]);
+addBox(B0.s, 0, .675, 0, FL, 5.30, 5.61);
+wallRun(B0, 'z', 5.61, 9.68, .425, .675, 0, FL, [W(8.48, 9.20, .80, 2.20)]);
+wallRun(B0, 'x', .425, 8.025, 9.43, 9.68, 0, FL, [{ a: 1.68, b: 4.01, s: 0, t: 2.44 }, { a: 5.67, b: 6.89, s: -.15, t: FL }]);
+extrudeXY(B0.s, [[5.67, FL], [5.67, 1.42], ...arc(6.28, 1.42, .61), [6.89, 1.42], [6.89, FL]], 9.43, 9.68);
+wallRun(B0, 'z', 5.60, 9.68, 7.775, 8.025, 0, FL, [W(8.62, 9.0, 1.47, 2.27)]);
+addBox(B0.s, 7.775, 8.45, 0, FL, 5.60, 5.85);
+wallRun(B0, 'z', 0, 5.85, 8.20, 8.45, 0, FL, [W(1.20, 3.29, .80, 2.27), W(5.05, 5.33, 1.50, 2.10)]);
+// portiek met halfronde voordeur
+addBox(B0.s, 5.025, 5.67, 0, FL, 9.09, 9.43); addBox(B0.s, 6.89, 7.775, 0, FL, 9.09, 9.43);
+extrudeXY(B0.s, [[5.025, 0], [5.77, 0], [5.77, 1.70], ...arc(6.28, 1.70, .51), [6.79, 1.70], [6.79, 0], [7.775, 0], [7.775, IH], [5.025, IH]], 9.0, 9.09);
+extrudeXY(DR, [[5.79, -.15], [6.77, -.15], ...arc(6.28, 1.70, .49).reverse(), [5.79, -.15]], 9.03, 9.07, [[[6.16, 1.45], [6.40, 1.45], [6.40, 1.80], [6.16, 1.80], [6.16, 1.45]]]);
+addBox(B0.g, 6.16, 6.40, 1.45, 1.80, 9.045, 9.055); addBox(DK, 6.64, 6.68, .95, 1.03, 9.07, 9.11);
+extrudeXY(BR0, [[5.27, TERR + .13], [5.67, TERR + .13], [5.67, 1.42], ...arc(6.28, 1.42, .61), [6.89, 1.42], [6.89, TERR + .13], [7.29, TERR + .13], [7.29, 1.42], ...arc(6.28, 1.42, 1.01).reverse(), [5.27, 1.42]], 9.68, 9.72);
+addBox(B0.s, 7.55, 7.70, 1.20, 1.42, 9.68, 9.70);
+for (const [a, b] of [[.81, 1.53], [4.22, 4.86]]) { addBox(B0.s, a, b, .69, 1.87, 9.68, 9.715); addBox(B0.s, a + .07, b - .07, .76, 1.80, 9.70, 9.725); }
+// binnenmuren
+wallRun(B0, 'z', .25, 5.30, 4.75, 4.90, 0, IH, [D(1.15, 2.00)]);
+wallRun(B0, 'x', .25, 5.025, 5.30, 5.61, 0, IH, [{ a: 1.68, b: 3.27, s: 0, t: 2.30 }]);
+wallRun(B0, 'z', 5.61, 9.0, 4.875, 5.025, 0, IH, [D(7.70, 8.62)]);
+addBox(B0.s, 4.875, 5.025, 0, IH, 9.0, 9.43);
+wallRun(B0, 'x', 4.90, 8.20, 4.65, 4.80, 0, IH, [D(6.05, 6.90)]);
+wallRun(B0, 'z', 4.80, 5.81, 6.98, 7.10, 0, IH, [D(4.90, 5.60)]);
+wallRun(B0, 'x', 6.98, 8.20, 5.69, 5.81, 0, IH);
+// schuine haarden aan weerszijden van de scheidingswand
+hearth([4.75, 5.30], [4.00, 5.30], [4.75, 4.45]);
+hearth([4.875, 5.61], [4.875, 6.40], [4.10, 5.61]);
+// erker voorkamer
+const bay = [[1.68, 9.68], [4.01, 9.68], [3.52, 10.30], [2.11, 10.30]];
+for (const [p, q] of [[bay[0], bay[3]], [bay[3], bay[2]], [bay[2], bay[1]]]) { segBox(B0.s, p, q, .14, 0, .61); segBox(B0.g, p, q, .02, .61, 2.41); }
+for (const p of bay) addBox(B0.s, p[0] - .05, p[0] + .05, 0, 2.44, p[1] - .05, p[1] + .05);
+addBox(B0.s, 1.34, 4.41, 2.44, 2.68, 9.68, 10.42);
+shapeXZ(PL, bay, TERR, -TERR);
+// trap met trapkast, kelderdeur en keldertrap
+const sTop = 6.13, sBot = 8.62, run = (sBot - sTop) / 14;
+for (let i = 0; i < 15; i++) { const t = (i + 1) * .2, z1 = sBot - (i + 1) * run; addBox(ST, 6.955, 7.775, t - .24, t, i === 14 ? sTop : z1, sBot - i * run); }
+for (const x of [6.975, 7.755]) { const L = Math.hypot(sBot - sTop, 3), g = new THREE.BoxGeometry(.04, .26, L + .2); g.rotateX(-(Math.PI - Math.atan2(3, sBot - sTop))); g.translate(x, 1.42, (sTop + sBot) / 2); ST.push(g); }
+{ const zEnd = sBot - .25 * run / .2, s = new THREE.Shape(); s.moveTo(sTop, 0); s.lineTo(zEnd, 0); s.lineTo(sTop, 2.70); s.lineTo(sTop, 0);
+  const h = new THREE.Path(); h.moveTo(6.18, .01); h.lineTo(6.80, .01); h.lineTo(6.80, 1.85); h.lineTo(6.18, 1.85); h.lineTo(6.18, .01); s.holes.push(h);
+  const g = new THREE.ExtrudeGeometry(s, { depth: .12, bevelEnabled: false }); g.rotateY(-Math.PI / 2); g.translate(6.955, 0, 0); B0.s.push(g); }
+addBox(DR, 6.875, 6.915, .01, 1.84, 6.20, 6.78); addBox(DK, 6.85, 6.875, .92, 1.0, 6.70, 6.75);
+const CST = [];
+for (let i = 0; i < 10; i++) { const t = -(i + 1) * .2; addBox(CST, 6.975, 7.755, t - .24, t, 6.85 + i * .17, 6.85 + (i + 1) * .17); }
+// kelder onder de hal: 2,75 × 3,62, vloer 2,00 m − P
+const KZ = [5.81, 9.43];
+addBox(PL, 4.875, 5.025, -2.2, 0, 5.60, 9.68); addBox(PL, 7.775, 8.025, -2.2, 0, 5.60, 9.68);
+addBox(PL, 4.875, 8.025, -2.2, -.33, 9.43, 9.68); addBox(PL, 4.875, 5.67, -.33, 0, 9.43, 9.68); addBox(PL, 6.89, 8.025, -.33, 0, 9.43, 9.68);
+addBox(PL, 4.875, 8.025, -2.2, 0, 5.60, KZ[0]); addBox(PL, 4.875, 8.025, -2.3, -2.0, 5.60, 9.68);
+addBox(HS, 5.025, 6.955, -.18, 0, KZ[0], 9.09); addBox(HS, 6.955, 7.775, -.18, 0, KZ[0], 6.85); addBox(HS, 6.955, 7.775, -.18, 0, 8.55, 9.09);
+addBox(HS, 5.67, 6.89, -.33, -.15, 9.09, 9.43);
+// plint en stoepen
+addBox(PL, 0, 8.45, TERR, 0, 0, 5.61); addBox(PL, .425, 4.875, TERR, 0, 5.61, 9.68); addBox(PL, 7.775, 8.45, TERR, 0, 5.60, 5.85);
+addBox(PL, 2.07, 8.45, TERR, 0, -3.20, 0);
+addBox(PL, 5.27, 7.29, TERR, -.15, 9.68, 9.96);
+addBox(PL, 8.45, 8.75, TERR, -.15, -1.30, -.20);
+// aanbouw (leeg voor verbouwing): bijkeuken 3,80 × 3,00 en schuur 1,98 × 3,00
+wallRun(B0, 'x', 2.07, 8.45, -3.20, -3.00, 0, 2.6, [W(2.75, 3.30, 1.0, 2.0), D(3.45, 4.25, 2.1), W(6.23, 6.88, 1.0, 2.0)]);
+wallRun(B0, 'z', -3.00, 0, 2.07, 2.27, 0, 2.6);
+wallRun(B0, 'z', -3.00, 0, 4.25, 4.45, 0, 2.45, [D(-1.85, -.95)]);
+wallRun(B0, 'z', -3.20, 0, 8.25, 8.45, 0, 2.6, [W(-2.15, -1.30, 1.0, 2.0), D(-1.25, -.30, 2.1)]);
+addBox(ROOF, 1.92, 8.60, 2.6, 2.75, -3.35, 0);
+// vaste kasten in woon- en voorkamer
+addBox(FX0, .25, 1.50, 0, 2.2, 4.80, 5.30); addBox(DK, .871, .879, .1, 2.1, 4.79, 4.80);
+shapeXZ(FX0, [[3.95, 9.43], [4.875, 9.43], [4.875, 8.75]], 0, 2.2);
+segBox(DK, [4.4087, 9.0887], [4.4163, 9.0813], .02, .1, 2.1);
+addBox(FX0, 7.30, 7.775, -2.0, -.6, KZ[0], 6.45);                     // kelderrek
+
+/* ---------- VERDIEPING (leeg na verbouwing) ---------- */
+const HOLE = [6.955, 7.775, 6.13, 7.98];
+addBox(SLAB, 0, 8.45, IH, FL, 0, HOLE[2]); addBox(SLAB, 0, 8.45, IH, FL, HOLE[3], 9.68); addBox(SLAB, 0, HOLE[0], IH, FL, HOLE[2], HOLE[3]); addBox(SLAB, HOLE[1], 8.45, IH, FL, HOLE[2], HOLE[3]);
+const RAIL = [];
+addBox(RAIL, 6.905, 6.955, FL, FL + .9, HOLE[2], HOLE[3] + .05); addBox(RAIL, 6.905, 7.725, FL, FL + .9, HOLE[3], HOLE[3] + .05);
+// dak, gevels, dakkapel
+{ const s = new THREE.Shape(); O.forEach((p, i) => i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1])); [...I].reverse().forEach(p => s.lineTo(p[0], p[1]));
+  const g = new THREE.ExtrudeGeometry(s, { depth: 10.4, bevelEnabled: false }); g.translate(0, 0, -.35); ROOF.push(g); }
+for (const x of [-.44, 8.69]) addBox(ROOF, x - .12, x + .12, 2.78, 2.96, -.35, 10.05);
+for (const x of [.0, 8.025]) addBox(B0.s, x, x + .425, 2.62, 2.92, 9.43, 9.68);
+function gable(z1, z2, wins) {
+  const s = new THREE.Shape(); I.forEach((p, i) => i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1])); s.lineTo(I[0][0], I[0][1]);
+  const m = (z1 + z2) / 2;
+  for (const [a, b, c, d] of wins) { const h = new THREE.Path(); h.moveTo(a, c); h.lineTo(b, c); h.lineTo(b, d); h.lineTo(a, d); h.lineTo(a, c); s.holes.push(h); addBox(BR.g, a, b, c, d, m - .012, m + .012); }
+  const g = new THREE.ExtrudeGeometry(s, { depth: z2 - z1, bevelEnabled: false }); g.translate(0, 0, z1); BR.s.push(g);
+}
+gable(0, TE, [[2.20, 3.70, 3.78, 4.98], [5.00, 6.60, 3.78, 4.98], [3.92, 4.49, 5.93, 7.00]]);
+gable(9.43, 9.68, [[2.15, 3.63, 3.78, 4.98], [4.89, 6.45, 3.78, 4.98], [3.92, 4.49, 5.93, 7.00]]);
+for (const [a, b] of [[2.15, 3.63], [4.89, 6.45]]) addBox(BR0, a - .04, b + .04, 3.68, 3.78, 9.68, 9.74);
+wallRun(BR, 'z', 4.0, 5.9, 8.20, 8.30, 3.9, 1.35, [W(4.25, 5.65, .12, .98)]);
+addBox(BR.s, 7.3, 8.30, 3.9, 5.25, 4.0, 4.08); addBox(BR.s, 7.3, 8.30, 3.9, 5.25, 5.82, 5.9);
+addBox(ROOF, 7.2, 8.42, 5.25, 5.37, 3.9, 6.0);
+
+/* ---------- statische botsvlakken ---------- */
+staticColl(B0.s, 0); staticColl(FX0, 0); staticColl(ST, 0); staticColl(BR0, 0); staticColl(DR, 0);
+staticColl(PL, -1); staticColl(FX0, -1); staticColl(CST, -1);
+staticColl(RAIL, 1); staticColl(BR.s, 1);
+STATIC[1].push(aabb(-1, .12, -1, 11), aabb(8.33, 9.5, -1, 11)); // dakvoet: laag deel onder het schuine dak
+STATIC[0].push(aabb(HOLE[0], HOLE[1], 6.85, 8.55));             // trapgat keldertrap
+
+/* ---------- groepen ---------- */
+const G0 = new THREE.Group(), G1 = new THREE.Group(), GR = new THREE.Group(), BASE = new THREE.Group();
+scene.add(G0, G1, GR, BASE);
+G0.add(merged(DK, mat.dark, inkMat), merged(BR0, mat.brick, inkMat), merged(STN, mat.flat, inkMat), merged(DR, mat.door, inkMat), merged(HS, mat.slab, inkMat), merged(B0.s, mat.wall, inkMat), merged(B0.g, mat.glass, null, false), merged(ST, mat.stair, inkMat), merged(CST, mat.stair, inkMat), merged(FX0, mat.fixture, inkMat));
+G1.add(merged(SLAB, mat.slab, inkMat), merged(RAIL, mat.wall, inkMat));
+GR.add(merged(ROOF, mat.roof, inkMat), merged(BR.s, mat.wall, inkMat), merged(BR.g, mat.glass, null, false));
+BASE.add(merged(PL, mat.plinth, inkMat));
+const DYN = { '-1': new THREE.Group(), 0: new THREE.Group(), 1: new THREE.Group() };
+BASE.add(DYN[-1]); G0.add(DYN[0]); G1.add(DYN[1]);
+
+const FLOORS = {};
+function floor(id, grp, x1, x2, z1, z2, y, kind) {
+  const w = x2 - x1, d = z2 - z1, g = new THREE.PlaneGeometry(w, d), uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 1.2, uv.getY(i) * d / 1.2);
+  g.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(g, floorMatFor(kind)); m.position.set((x1 + x2) / 2, y + .004, (z1 + z2) / 2); m.receiveShadow = true;
+  m.userData = { room: id, kind, lv: y < -1 ? -1 : y > 1 ? 1 : 0 }; grp.add(m); (FLOORS[id] = FLOORS[id] || []).push(m);
+}
+const rooms = [
+  { id: 'woon', g: G0, n: 'Woonkamer', s: '4,50 × 5,05', r: [.25, 4.75, .25, 5.30], f: 'wood', at: [2.5, 2.9], w: 2.4 },
+  { id: 'keuken', g: G0, n: 'Keuken', s: '3,30 × 4,40 · leeg', r: [4.90, 8.20, .25, 4.65], f: 'tile', at: [6.55, 2.4], w: 2.0 },
+  { id: 'voor', g: G0, n: 'Voorkamer', s: '4,20 × 3,82', r: [.675, 4.875, 5.61, 9.43], f: 'wood', at: [2.6, 7.6], w: 2.4 },
+  { id: 'hal', g: G0, n: 'Hal', s: '2,75 breed', r: [5.025, 6.955, 4.80, 9.0], f: 'tile', at: [5.95, 7.4], w: 1.5 },
+  { id: 'hal', g: G0, r: [6.955, 6.98, 4.80, 6.13], f: 'tile' }, { id: 'hal', g: G0, r: [7.10, 7.775, 5.81, 6.13], f: 'tile' }, { id: 'hal', g: G0, r: [6.955, 7.775, 8.62, 9.0], f: 'tile' },
+  { id: 'trapkast', g: G0, r: [6.955, 7.775, 6.13, 6.85], f: 'conc' }, { id: 'portiek', g: G0, r: [5.67, 6.89, 9.09, 9.68], f: 'tile', y: -.15 },
+  { id: 'wc', g: G0, n: 'W.C.', s: '', r: [7.10, 8.20, 4.80, 5.69], f: 'tile', at: [7.65, 5.25], w: .7 },
+  { id: 'bijkeuken', g: G0, n: 'Bijkeuken', s: '3,80 × 3,00 · leeg', r: [4.45, 8.25, -3.00, 0], f: 'tile', at: [6.35, -1.5], w: 2.0 },
+  { id: 'schuur', g: G0, n: 'Schuur', s: '1,98 × 3,00 · leeg', r: [2.27, 4.25, -3.00, 0], f: 'conc', at: [3.26, -1.5], w: 1.5 },
+  { id: 'kelder', g: BASE, n: 'Kelder', s: '2,75 × 3,62 · 2,00 m − P', r: [5.025, 7.775, KZ[0], 9.43], f: 'conc', at: [6.0, 7.9], w: 1.9, y: -2.0 },
+  { id: 'boven', g: G1, n: 'Verdieping', s: 'leeg · zelf indelen', r: [0, 8.45, 0, HOLE[2]], f: 'wood', at: [4.2, 3.2], w: 2.8, y: FL },
+  { id: 'boven', g: G1, r: [0, 8.45, HOLE[3], 9.68], f: 'wood', y: FL }, { id: 'boven', g: G1, r: [0, HOLE[0], HOLE[2], HOLE[3]], f: 'wood', y: FL }, { id: 'boven', g: G1, r: [HOLE[1], 8.45, HOLE[2], HOLE[3]], f: 'wood', y: FL }
+];
+for (const r of rooms) floor(r.id, r.g, ...r.r, r.y || 0, r.f);
+{ const s = new THREE.Shape(); bay.forEach((p, i) => i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1]));
+  const g = new THREE.ShapeGeometry(s); g.rotateX(Math.PI / 2); const m = new THREE.Mesh(g, floorMatFor('wood').clone()); m.material.side = THREE.DoubleSide; m.position.y = .004; m.receiveShadow = true; m.userData = { room: 'voor', kind: 'wood', lv: 0, ds: true }; G0.add(m); FLOORS.voor.push(m); }
+
+// maaiveld en straat
+const groundMat = new THREE.MeshStandardMaterial({ color: css('--ground'), roughness: 1, clippingPlanes: [cut] });
+const roadMat = new THREE.MeshStandardMaterial({ color: css('--road'), roughness: 1, clippingPlanes: [cut] });
+{ const g = new THREE.Mesh(new THREE.CircleGeometry(45, 64), groundMat); g.rotation.x = -Math.PI / 2; g.position.set(4.2, TERR - .001, 4); g.receiveShadow = true; BASE.add(g);
+  const r = new THREE.Mesh(new THREE.PlaneGeometry(60, 3.4), roadMat); r.rotation.x = -Math.PI / 2; r.position.set(4.2, TERR + .005, 15.2); r.receiveShadow = true; BASE.add(r);
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 3.5), roadMat); p.rotation.x = -Math.PI / 2; p.position.set(6.28, TERR + .003, 11.7); BASE.add(p); }
+
+function label(grp, name, sub, w, x, y, z, color = '#1b1d20') {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 192; const g = c.getContext('2d');
+  g.textAlign = 'center'; g.fillStyle = color;
+  let fs = 66; g.font = `700 ${fs}px "Josefin Sans", sans-serif`; while (g.measureText(name.toUpperCase()).width > 490 && fs > 30) { fs -= 4; g.font = `700 ${fs}px "Josefin Sans", sans-serif`; }
+  g.fillText(name.toUpperCase(), 256, sub ? 92 : 120);
+  if (sub) { g.font = '500 40px "Work Sans", sans-serif'; g.fillText(sub, 256, 152); }
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 192 / 512), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: .78, clippingPlanes: [cut] }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 1; m.raycast = () => { }; grp.add(m);
+}
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
+  for (const r of rooms) if (r.n) label(r.g, r.n, r.s, r.w, r.at[0], (r.y || 0) + .012, r.at[1]);
+  label(BASE, 'Van Reede Ginkellaan', '', 6.5, 4.2, TERR + .012, 15.2, '#f2f0ea');
+});
+
+/* ---------- licht ---------- */
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6f6c62, .55));
+const sun = new THREE.DirectionalLight(0xffffff, .72);
+sun.position.set(-5, 20, 15); sun.target.position.set(4.2, 0, 3.5); scene.add(sun, sun.target);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 70 });
+sun.shadow.bias = -.0004; sun.shadow.normalBias = .02;
+
+/* ---------- meubelcatalogus ---------- */
+const CAT = {
+  'Zitten': [['bank3', 'Bank 3-zits', 'sofa', 210, 90, 85, '#4f6a7b'], ['bank2', 'Bank 2-zits', 'sofa', 160, 90, 85, '#4f6a7b'], ['fauteuil', 'Fauteuil', 'sofa', 85, 85, 85, '#9a5c3c'], ['stoel', 'Stoel', 'chair', 45, 52, 90, '#8a6446'], ['bstoel', 'Bureaustoel', 'chair', 60, 60, 100, '#33363b']],
+  'Tafels': [['eettafel', 'Eettafel', 'table', 180, 90, 76, '#a57c52'], ['rondtafel', 'Ronde tafel', 'round', 110, 110, 76, '#a57c52'], ['salontafel', 'Salontafel', 'table', 110, 60, 42, '#6f4f36'], ['bijzet', 'Bijzettafel', 'round', 45, 45, 55, '#6f4f36'], ['bureau', 'Bureau', 'desk', 140, 70, 75, '#c9a77f']],
+  'Kasten': [['kledingkast', 'Kledingkast', 'cabinet', 150, 60, 200, '#e3ded3'], ['boekenkast', 'Boekenkast', 'shelf', 80, 32, 200, '#8a6446'], ['dressoir', 'Dressoir', 'drawers', 180, 45, 85, '#6f4f36'], ['tvmeubel', 'TV-meubel', 'tv', 160, 45, 50, '#3a3d42'], ['commode', 'Commode', 'drawers', 100, 50, 90, '#e3ded3'], ['nachtkastje', 'Nachtkastje', 'drawers', 45, 40, 50, '#c9a77f']],
+  'Slapen': [['bed160', 'Bed 160×200', 'bed', 166, 210, 95, '#7c93ab'], ['bed180', 'Bed 180×200', 'bed', 186, 210, 95, '#7c93ab'], ['bed90', 'Bed 90×200', 'bed', 96, 210, 90, '#c27c5a'], ['kinderbed', 'Kinderbed 70×140', 'crib', 76, 146, 75, '#f1eee7'], ['babybed', 'Babybedje 60×120', 'crib', 66, 126, 90, '#f1eee7']],
+  'Keuken': [['onderkast', 'Onderkast 60', 'cabinet', 60, 60, 90, '#dcd6ca'], ['keukenkast', 'Onderkast 120', 'cabinet', 120, 60, 90, '#dcd6ca'], ['hoge kast', 'Hoge kast', 'cabinet', 60, 60, 210, '#dcd6ca'], ['spoelbak', 'Spoelbak 120', 'sink', 120, 60, 90, '#dcd6ca'], ['fornuis', 'Fornuis', 'range', 60, 60, 90, '#e9e7e2'], ['koelkast', 'Koelkast', 'fridge', 60, 65, 180, '#f1f1ee'], ['vaatwasser', 'Vaatwasser', 'cabinet', 60, 60, 85, '#e9e7e2'], ['wasmachine', 'Wasmachine', 'washer', 60, 60, 85, '#f1f1ee'], ['eiland', 'Kookeiland', 'cabinet', 180, 90, 90, '#dcd6ca']],
+  'Overig': [['kleed', 'Vloerkleed', 'rug', 200, 280, 1, '#b39b78'], ['plant', 'Plant', 'plant', 45, 45, 110, '#4d7a43'], ['kachel', 'Kachel', 'stove', 60, 50, 90, '#2d2f33'], ['piano', 'Piano', 'piano', 150, 60, 125, '#2a2420'], ['speelkist', 'Speelgoedkist', 'chest', 80, 40, 45, '#d1a04a'], ['blok', 'Vrij blok', 'box', 100, 100, 100, '#c9c2b4']]
+};
+const KIND = {}; for (const c in CAT) for (const r of CAT[c]) KIND[r[0]] = { k: r[0], n: r[1], b: r[2], w: r[3] / 100, d: r[4] / 100, h: r[5] / 100, c: r[6] };
+
+const fmc = {}; const FM = c => fmc[c] || (fmc[c] = new THREE.MeshStandardMaterial({ color: c, roughness: .8 }));
+const mix = (c, to, k) => '#' + new THREE.Color(c).lerp(new THREE.Color(to), k).getHexString();
+const light = (c, k = .22) => mix(c, '#ffffff', k), dark = (c, k = .3) => mix(c, '#000000', k);
+function P(g, w, d, h, x, y, z, c) { const m = new THREE.Mesh(new THREE.BoxGeometry(Math.max(w, .005), Math.max(h, .005), Math.max(d, .005)), FM(c)); m.position.set(x, y + h / 2, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; }
+function CY(g, r1, r2, h, x, y, z, c, seg = 24) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), FM(c)); m.position.set(x, y + h / 2, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; }
+const legs = (g, w, d, lh, c, t = .05, i = .04) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) P(g, t, t, lh, sx * (w / 2 - i), 0, sz * (d / 2 - i), c); };
+const BUILD = {
+  sofa(g, w, d, h, c) { P(g, w, d, h * .48, 0, 0, 0, c); P(g, w, .2, h, 0, 0, -d / 2 + .1, c); P(g, .16, d, h * .7, -w / 2 + .08, 0, 0, c); P(g, .16, d, h * .7, w / 2 - .08, 0, 0, c); const n = Math.max(1, Math.round((w - .32) / .62)), cw = (w - .32) / n; for (let i = 0; i < n; i++) P(g, cw - .03, d - .24, .12, -w / 2 + .16 + cw * (i + .5), h * .48, .06, light(c)); },
+  chair(g, w, d, h, c) { const lh = .43; legs(g, w, d, lh, dark(c, .2), .04, .03); P(g, w, d, .05, 0, lh, 0, c); P(g, w, .05, Math.max(.05, h - lh - .05), 0, lh + .05, -d / 2 + .025, c); },
+  table(g, w, d, h, c) { P(g, w, d, .04, 0, h - .04, 0, c); legs(g, w, d, h - .04, dark(c, .15), .06, .07); },
+  round(g, w, d, h, c) { const t = CY(g, w / 2, w / 2, .04, 0, h - .04, 0, c, 40); t.scale.z = d / w; CY(g, .05, .05, h - .04, 0, 0, 0, dark(c, .15), 12); CY(g, Math.min(w, d) * .2, Math.min(w, d) * .24, .03, 0, 0, 0, dark(c, .15)); },
+  desk(g, w, d, h, c) { BUILD.table(g, w, d, h, c); P(g, .42, d - .1, h - .1, w / 2 - .27, 0, 0, light(c, .1)); for (let i = 1; i < 3; i++) P(g, .38, .01, .008, w / 2 - .27, (h - .1) * i / 3, d / 2 - .05, dark(c, .3)); },
+  bed(g, w, d, h, c) { const wd = '#8a6446'; P(g, w, d - .04, .3, 0, 0, .02, wd); P(g, w - .06, d - .12, .2, 0, .3, .04, '#efece4'); P(g, w, .06, h, 0, 0, -d / 2 + .03, wd); const np = w > 1.2 ? 2 : 1, pw = (w - .2) / np; for (let i = 0; i < np; i++) P(g, pw - .08, .38, .12, -w / 2 + .1 + pw * (i + .5), .5, -d / 2 + .32, '#ffffff'); const bl = (d - .12) * .62; P(g, w - .02, bl, .05, 0, .48, d / 2 - bl / 2 - .04, c); },
+  crib(g, w, d, h, c) { P(g, w, d, .06, 0, .24, 0, c); P(g, w - .08, d - .08, .12, 0, .3, 0, '#e4ecf2'); for (const sx of [-1, 1]) for (const sz of [-1, 1]) P(g, .05, .05, h, sx * (w / 2 - .025), 0, sz * (d / 2 - .025), c); for (const sx of [-1, 1]) { P(g, .04, d, .04, sx * (w / 2 - .02), h - .04, 0, c); for (let z = -d / 2 + .1; z < d / 2 - .06; z += .09) P(g, .02, .02, h - .34, sx * (w / 2 - .02), .3, z, c); } for (const sz of [-1, 1]) P(g, w, .03, h - .22, 0, .2, sz * (d / 2 - .015), c); },
+  cabinet(g, w, d, h, c) { P(g, w, d, h, 0, 0, 0, c); const n = Math.max(1, Math.round(w / .5)); for (let i = 1; i < n; i++) P(g, .008, .01, h - .1, -w / 2 + w * i / n, .05, d / 2 + .004, dark(c, .35)); for (let i = 0; i < n; i++) P(g, .02, .03, Math.min(.18, h * .3), -w / 2 + w * (i + .5) / n + (i % 2 ? -1 : 1) * w / n * .35, h * .45, d / 2 + .015, '#8f8f8f'); if (h > .7 && h < 1.1) P(g, w, d + .02, .03, 0, h, .01, '#6b6660'); },
+  sink(g, w, d, h, c) { BUILD.cabinet(g, w, d, h, c); P(g, Math.min(.5, w * .45), d * .55, .01, -w / 4, h + .03, 0, '#9aa0a6'); CY(g, .015, .015, .25, -w / 4, h + .03, -d / 2 + .08, '#9aa0a6', 10); },
+  drawers(g, w, d, h, c) { P(g, w, d, h, 0, 0, 0, c); const n = Math.max(1, Math.round(h / .25)); for (let i = 1; i < n; i++) P(g, w - .04, .01, .008, 0, h * i / n, d / 2 + .004, dark(c, .35)); for (let i = 0; i < n; i++) P(g, Math.min(.14, w * .3), .03, .02, 0, h * (i + .5) / n, d / 2 + .015, '#8f8f8f'); },
+  shelf(g, w, d, h, c) { const t = .025; P(g, t, d, h, -w / 2 + t / 2, 0, 0, c); P(g, t, d, h, w / 2 - t / 2, 0, 0, c); P(g, w, d, t, 0, h - t, 0, c); P(g, w, d, .06, 0, 0, 0, c); P(g, w, .01, h, 0, 0, -d / 2 + .005, dark(c, .2)); const n = Math.max(2, Math.round(h / .38)), sh = (h - .06 - t) / n, cols = ['#7b2d26', '#2f4f6f', '#c9a227', '#3f5f3f', '#d8d2c4', '#5a3e63', '#a6512f']; let seed = Math.round(w * 100 + h * 10) + 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280; for (let i = 0; i < n; i++) { const y = .06 + i * sh; if (i > 0) P(g, w - 2 * t, d - .01, t * .8, 0, y - t * .8, .005, c); let x = -w / 2 + t + .02; while (x < w / 2 - t - .07) { const bw = .025 + rnd() * .035, bh = sh * (.55 + rnd() * .3); if (rnd() < .12) { x += .06; continue; } P(g, bw, d * .72, bh, x + bw / 2, y, .0, cols[Math.floor(rnd() * cols.length)]); x += bw + .004; } } },
+  tv(g, w, d, h, c) { BUILD.cabinet(g, w, d, h, c); const tw = Math.min(w * .8, 1.25); P(g, .28, .18, .03, 0, h, 0, '#1c1d20'); P(g, .05, .04, .1, 0, h + .03, 0, '#1c1d20'); P(g, tw, .05, tw * .58, 0, h + .12, 0, '#18191c'); },
+  plant(g, w, d, h, c) { CY(g, w * .32, w * .24, .32, 0, 0, 0, '#b5654a'); const s = new THREE.Mesh(new THREE.IcosahedronGeometry(w * .5, 1), FM(c)); s.scale.y = Math.max(.6, (h - .32) / w); s.position.set(0, .32 + (h - .32) / 2, 0); s.castShadow = true; g.add(s); },
+  rug(g, w, d, h, c) { const t = Math.max(h, .008); P(g, w, d, t, 0, 0, 0, c); P(g, w - .16, d - .16, .002, 0, t, 0, light(c, .25)); },
+  stove(g, w, d, h, c) { P(g, w, d, .08, 0, 0, 0, '#3a3b3e'); const r = Math.min(w, d) * .42; CY(g, r, r, h - .2, 0, .08, 0, c, 20); CY(g, r * 1.08, r * 1.08, .12, 0, h - .12, 0, dark(c, .1), 20); CY(g, .06, .06, Math.max(.1, 2.4 - h), 0, h, 0, '#2a2b2e', 12); },
+  fridge(g, w, d, h, c) { P(g, w, d, h, 0, 0, 0, c); P(g, w - .02, .01, .006, 0, h * .62, d / 2 + .003, '#9aa0a6'); P(g, .03, .03, .3, w / 2 - .08, h * .68, d / 2 + .02, '#9aa0a6'); P(g, .03, .03, .25, w / 2 - .08, h * .32, d / 2 + .02, '#9aa0a6'); },
+  washer(g, w, d, h, c) { P(g, w, d, h, 0, 0, 0, c); const m = new THREE.Mesh(new THREE.CylinderGeometry(w * .3, w * .3, .03, 28), FM('#3c4650')); m.rotation.x = Math.PI / 2; m.position.set(0, h * .45, d / 2 + .01); g.add(m); P(g, w - .04, .01, .08, 0, h - .1, d / 2 + .005, '#c8ccd0'); },
+  range(g, w, d, h, c) { P(g, w, d, h, 0, 0, 0, c); P(g, w * .8, .01, h * .45, 0, h * .12, d / 2 + .004, '#2b2d31'); for (const sx of [-1, 1]) for (const sz of [-1, 1]) CY(g, Math.min(w, d) * .13, Math.min(w, d) * .13, .015, sx * w / 4.4, h, sz * d / 4.4, '#2b2d31', 20); },
+  piano(g, w, d, h, c) { P(g, w, d * .5, h, 0, 0, -d / 4, c); P(g, w, d * .5, .1, 0, .64, d / 4, c); P(g, w - .1, .15, .03, 0, .74, d / 2 - .1, '#f3f1ea'); P(g, .06, .06, .64, -w / 2 + .05, 0, d / 2 - .05, c); P(g, .06, .06, .64, w / 2 - .05, 0, d / 2 - .05, c); },
+  chest(g, w, d, h, c) { P(g, w, d, h - .05, 0, 0, 0, c); P(g, w + .02, d + .02, .05, 0, h - .05, 0, dark(c, .15)); },
+  box(g, w, d, h, c) { P(g, w, d, h, 0, 0, 0, c); }
+};
+
+/* ---------- toestand ---------- */
+let items = [], walls = [], doors = [], removed = [], wcol = {}, floors = {}, colOn = true;
+let sel = null, mode = '0', vstyle = '3d', outline = null, cutH = 1.5, tool = 'meubel';
+let uidN = 0; const uid = () => Date.now().toString(36) + (uidN++).toString(36);
+const lvY = lv => lv === -1 ? -2.0 : lv * FL;
+const curLv = () => mode === 'huis' ? 0 : +mode;
+const autoH = lv => lv === -1 ? 2.0 : lv === 0 ? IH : 2.6;
+const SAMPLE = [['bank3', 0, 3.45, .78, 0], ['salontafel', 0, 3.45, 2.1, 0], ['fauteuil', 0, 1.25, 2.2, 90], ['kleed', 0, 3.1, 2.25, 90], ['eettafel', 0, 2.7, 7.4, 0], ['stoel', 0, 2.25, 6.68, 0], ['stoel', 0, 3.15, 6.68, 0], ['stoel', 0, 2.25, 8.12, 180], ['stoel', 0, 3.15, 8.12, 180]];
+const fromSample = () => SAMPLE.map(([k, lv, x, z, r]) => ({ id: uid(), k, lv, x, z, r, w: KIND[k].w, d: KIND[k].d, h: KIND[k].h }));
+const validItems = a => Array.isArray(a) && a.every(i => i && KIND[i.k] && isFinite(i.x) && isFinite(i.z));
+const cleanItems = a => a.map(i => ({ id: i.id || uid(), k: i.k, lv: [-1, 0, 1].includes(+i.lv) ? +i.lv : 0, x: +i.x, z: +i.z, r: +i.r || 0, w: +i.w || KIND[i.k].w, d: +i.d || KIND[i.k].d, h: +i.h || KIND[i.k].h, ...(i.c ? { c: i.c } : {}) }));
+const snapshot = () => JSON.stringify({ v: 2, items, walls, doors, removed, wcol, floors });
+function loadState(d) {
+  if (Array.isArray(d)) d = { items: d };
+  if (!d || !validItems(d.items || [])) throw new Error('ongeldig');
+  items = cleanItems(d.items || []);
+  walls = (d.walls || []).filter(w => [w.x1, w.z1, w.x2, w.z2].every(isFinite)).map(w => ({ id: w.id || uid(), lv: [-1, 0, 1].includes(+w.lv) ? +w.lv : 0, x1: +w.x1, z1: +w.z1, x2: +w.x2, z2: +w.z2, t: +w.t || .1, h: w.h ? +w.h : null, c: w.c || null }));
+  doors = (d.doors || []).filter(o => o && o.w && isFinite(o.at)).map(o => ({ id: o.id || uid(), w: o.w, at: +o.at, wd: +o.wd || .83, ht: +o.ht || 2.11, f: (+o.f || 0) & 3 }));
+  removed = Array.isArray(d.removed) ? d.removed.filter(x => typeof x === 'string') : [];
+  wcol = d.wcol && typeof d.wcol === 'object' ? d.wcol : {};
+  floors = d.floors && typeof d.floors === 'object' ? d.floors : {};
+}
+const KEY = 'vrg1935-ontwerp-v2', OLDKEY = 'vrg1935-indeling-v1';
+try { const s = localStorage.getItem(KEY) || localStorage.getItem(OLDKEY); if (s) loadState(JSON.parse(s)); else items = fromSample(); } catch (e) { items = fromSample(); }
+try { colOn = localStorage.getItem('vrg1935-botsen') !== 'uit'; } catch (e) { }
+let hist = [], cur = snapshot();
+function save() { try { localStorage.setItem(KEY, snapshot()); } catch (e) { } }
+function commit() { const s = snapshot(); if (s === cur) return; hist.push(cur); if (hist.length > 100) hist.shift(); cur = s; save(); $('#undo').disabled = !hist.length; }
+function undo() { if (!hist.length) return; cur = hist.pop(); loadState(JSON.parse(cur)); rebuildAll(); rebuildBuild(); save(); $('#undo').disabled = !hist.length; toast('Ongedaan gemaakt'); }
+
+/* ---------- muren: geometrie, deuren, verf ---------- */
+const regById = id => REG.find(r => r.id === id);
+const wallById = id => walls.find(w => w.id === id) || regById(id);
+const isReg = id => id && id[0] === 'r' && !!regById(id);
+function lineOf(w) {
+  if (w.axis) { const mid = (w.c1 + w.c2) / 2; return w.axis === 'x' ? { sx: w.a1, sz: mid, ux: 1, uz: 0, len: w.a2 - w.a1, t: w.c2 - w.c1, y0: w.y0, h: w.h, lv: w.lv } : { sx: mid, sz: w.a1, ux: 0, uz: 1, len: w.a2 - w.a1, t: w.c2 - w.c1, y0: w.y0, h: w.h, lv: w.lv }; }
+  const dx = w.x2 - w.x1, dz = w.z2 - w.z1, len = Math.hypot(dx, dz) || .001;
+  return { sx: w.x1, sz: w.z1, ux: dx / len, uz: dz / len, len, t: w.t, y0: lvY(w.lv), h: w.h || autoH(w.lv), lv: w.lv };
+}
+function localBox(L, ln, s0, s1, ya, yb) {
+  if (s1 - s0 < .003 || yb - ya < .003) return;
+  const g = new THREE.BoxGeometry(s1 - s0, yb - ya, ln.t); const m = (s0 + s1) / 2;
+  g.rotateY(Math.atan2(-ln.uz, ln.ux)); g.translate(ln.sx + ln.ux * m, (ya + yb) / 2, ln.sz + ln.uz * m); L.push(g);
+}
+function userWallGeo(w, L, coll) {
+  const ln = lineOf(w), ds = doors.filter(d => d.w === w.id).map(d => [d.at - d.wd / 2, d.at + d.wd / 2, d.ht]);
+  const cuts = new Set([0, ln.len]); for (const d of ds) { cuts.add(Math.max(0, d[0])); cuts.add(Math.min(ln.len, d[1])); }
+  if (w.lv === 1) for (let s = .25; s < ln.len; s += .25) cuts.add(s);
+  const cs = [...cuts].sort((a, b) => a - b);
+  for (let i = 0; i < cs.length - 1; i++) {
+    const s0 = cs[i], s1 = cs[i + 1], m = (s0 + s1) / 2;
+    let top = ln.y0 + ln.h; if (w.lv === 1) top = Math.min(top, yIn(ln.sx + ln.ux * m) - .03);
+    const d = ds.find(q => m > q[0] && m < q[1]);
+    if (d) localBox(L, ln, s0, s1, ln.y0 + d[2], top);
+    else { localBox(L, ln, s0, s1, ln.y0, top); if (coll) coll.push(obb(ln.sx + ln.ux * m, ln.sz + ln.uz * m, ln.ux, ln.uz, (s1 - s0) / 2, ln.t / 2)); }
+  }
+}
+function doorGroup(d, w) {
+  const ln = lineOf(w), g = new THREE.Group(), ht = Math.min(d.ht, ln.h - .02), lw = d.wd - .1, hs = d.f & 1 ? 1 : -1, sw = d.f & 2 ? 1 : -1;
+  const P2 = (L, x1, x2, y1, y2, z1, z2) => addBox(L, x1, x2, y1, y2, z1, z2);
+  const fr = [], lf = [];
+  P2(fr, -d.wd / 2, -d.wd / 2 + .05, 0, ht, -ln.t / 2 - .01, ln.t / 2 + .01); P2(fr, d.wd / 2 - .05, d.wd / 2, 0, ht, -ln.t / 2 - .01, ln.t / 2 + .01); P2(fr, -d.wd / 2, d.wd / 2, ht - .05, ht, -ln.t / 2 - .01, ln.t / 2 + .01);
+  const hx = hs * (d.wd / 2 - .05), z0 = sw * (ln.t / 2);
+  P2(lf, hx - (hs > 0 ? .04 : 0), hx + (hs < 0 ? .04 : 0), .01, ht - .06, Math.min(z0, z0 + sw * lw), Math.max(z0, z0 + sw * lw));
+  const fm = new THREE.Mesh(mergeGeo(fr), mat.frame), lm = new THREE.Mesh(mergeGeo(lf), mat.door);
+  fm.castShadow = lm.castShadow = true; g.add(fm, lm);
+  const pts = []; for (let i = 0; i <= 16; i++) { const a = i / 16 * Math.PI / 2; pts.push(new V(hx - hs * lw * Math.cos(a), .012, z0 + sw * lw * Math.sin(a))); }
+  const arcL = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: 0x555555, dashSize: .05, gapSize: .04, clippingPlanes: [cut] })); arcL.computeLineDistances(); g.add(arcL);
+  g.position.set(ln.sx + ln.ux * d.at, ln.y0, ln.sz + ln.uz * d.at); g.rotation.y = Math.atan2(-ln.uz, ln.ux);
+  g.traverse(o => o.userData.door = d.id); return g;
+}
+const DYNCOLL = { '-1': [], 0: [], 1: [] };
+function rebuildBuild() {
+  for (const k in DYN) { const grp = DYN[k]; while (grp.children.length) { const c = grp.children.pop(); c.traverse(o => o.geometry && o.geometry.dispose()); } DYNCOLL[k] = []; }
+  const lists = { '-1': {}, 0: {}, 1: {} }, glass = { '-1': [], 0: [], 1: [] };
+  const L = (lv, c) => (lists[lv][c] = lists[lv][c] || []);
+  for (const r of REG) {
+    if (removed.includes(r.id)) continue;
+    const ops = r.ops.concat(doors.filter(d => d.w === r.id).map(d => ({ a: r.a1 + d.at - d.wd / 2, b: r.a1 + d.at + d.wd / 2, s: 0, t: d.ht })));
+    const b = { s: L(r.lv, wcol[r.id] || WALLC), g: glass[r.lv] }; buildRun(b, r, ops, DYNCOLL[r.lv]);
+    pickBox(r, r.lv);
+  }
+  for (const w of walls) { userWallGeo(w, L(w.lv, w.c || WALLC), DYNCOLL[w.lv]); pickBox(w, w.lv); }
+  for (const lv in lists) { for (const c in lists[lv]) DYN[lv].add(merged(lists[lv][c], WM(c), inkMat)); DYN[lv].add(merged(glass[lv], mat.glass, null, false)); }
+  for (const d of doors) { const w = wallById(d.w); if (!w || removed.includes(d.w)) continue; DYN[w.lv].add(doorGroup(d, w)); }
+  applyFloors(); showWallSel();
+}
+const pickMat = new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide });
+function pickBox(w, lv) {
+  const ln = lineOf(w), g = new THREE.BoxGeometry(ln.len, ln.h - .012, ln.t + .02), m = new THREE.Mesh(g, pickMat);
+  m.position.set(ln.sx + ln.ux * ln.len / 2, ln.y0 + .012 + (ln.h - .012) / 2, ln.sz + ln.uz * ln.len / 2); m.rotation.y = Math.atan2(-ln.uz, ln.ux);
+  m.userData = { wall: w.id, lv }; DYN[lv].add(m);
+}
+function applyFloors() {
+  for (const id in FLOORS) for (const m of FLOORS[id]) {
+    const f = floors[id]; const mt = f ? floorMatFor(f.m, f.c) : floorMatFor(m.userData.kind);
+    if (m.userData.ds) { m.material = mt.clone(); m.material.side = THREE.DoubleSide; } else m.material = mt;
+  }
+}
+
+/* ---------- meubels ---------- */
+const furn = new THREE.Group(); scene.add(furn);
+const meshes = new Map();
+function place(g, it) { g.position.set(it.x, lvY(it.lv), it.z); g.rotation.y = it.r * Math.PI / 180; }
+function build(it) { const K = KIND[it.k] || KIND.blok, g = new THREE.Group(); (BUILD[K.b] || BUILD.box)(g, it.w, it.d, it.h, it.c || K.c); g.userData.id = it.id; place(g, it); return g; }
+function dispose(g) { g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+function remesh(it) { const old = meshes.get(it.id); if (old) { if (outline && outline.parent === old) old.remove(outline); furn.remove(old); dispose(old); } const g = build(it); meshes.set(it.id, g); furn.add(g); }
+function rebuildAll() { for (const g of meshes.values()) { furn.remove(g); dispose(g); } meshes.clear(); if (outline && outline.parent) outline.parent.remove(outline); outline = null; for (const it of items) remesh(it); applyVis(); const s = sel; sel = null; if (s && s.t === 'item' && items.some(i => i.id === s.id)) selectItem(s.id); else clearSel(); }
+
+/* ---------- botsen ---------- */
+const itemOBB = it => { const r = it.r * Math.PI / 180; return { cx: it.x, cz: it.z, ax: [Math.cos(r), -Math.sin(r)], bx: [Math.sin(r), Math.cos(r)], e1: it.w / 2, e2: it.d / 2 }; };
+function mtv(A, B) {
+  let best = null;
+  for (const L of [A.ax, A.bx, B.ax, B.bx]) {
+    const pa = A.e1 * Math.abs(A.ax[0] * L[0] + A.ax[1] * L[1]) + A.e2 * Math.abs(A.bx[0] * L[0] + A.bx[1] * L[1]);
+    const pb = B.e1 * Math.abs(B.ax[0] * L[0] + B.ax[1] * L[1]) + B.e2 * Math.abs(B.bx[0] * L[0] + B.bx[1] * L[1]);
+    const dd = (A.cx - B.cx) * L[0] + (A.cz - B.cz) * L[1], ov = pa + pb - Math.abs(dd);
+    if (ov <= 1e-4) return null;
+    if (!best || ov < best.ov) best = { ov, x: L[0] * (dd >= 0 ? 1 : -1), z: L[1] * (dd >= 0 ? 1 : -1) };
+  }
+  return best;
+}
+const isRug = it => (KIND[it.k] || {}).b === 'rug';
+function resolve(it) {
+  if (!colOn || isRug(it)) return;
+  const cs = STATIC[it.lv].concat(DYNCOLL[it.lv], items.filter(o => o !== it && o.lv === it.lv && !isRug(o)).map(itemOBB));
+  for (let n = 0; n < 12; n++) {
+    let moved = false;
+    for (const c of cs) { const A = itemOBB(it), m = mtv(A, c); if (m) { it.x += m.x * (m.ov + .001); it.z += m.z * (m.ov + .001); moved = true; } }
+    if (!moved) break;
+  }
+  it.x = Math.round(it.x * 1000) / 1000; it.z = Math.round(it.z * 1000) / 1000;
+}
+function setCol(on) { colOn = on; $('#colB').setAttribute('aria-pressed', on); $('#colB').textContent = 'Botsen: ' + (on ? 'aan' : 'uit'); try { localStorage.setItem('vrg1935-botsen', on ? 'aan' : 'uit'); } catch (e) { } }
+$('#colB').addEventListener('click', () => { setCol(!colOn); toast(colOn ? 'Meubels botsen nu tegen muren en elkaar' : 'Meubels schuiven vrij door alles heen'); });
+
+/* ---------- selectie ---------- */
+const accent = () => new THREE.Color(css('--accent'));
+function clearOutline() { if (outline && outline.parent) outline.parent.remove(outline); if (outline) outline.traverse(o => o.geometry && o.geometry.dispose()); outline = null; }
+function clearSel() { clearOutline(); sel = null; $('#sel').hidden = $('#wsel').hidden = $('#dsel').hidden = true; }
+function selectItem(id) {
+  clearSel(); const it = items.find(i => i.id === id); if (!it) return;
+  sel = { t: 'item', id };
+  const m = new THREE.LineBasicMaterial({ color: accent(), depthTest: false, transparent: true }), g = new THREE.Group(), w = it.w / 2 + .03, d = it.d / 2 + .03;
+  const loop = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([new V(-w, .02, -d), new V(w, .02, -d), new V(w, .02, d), new V(-w, .02, d)]), m);
+  const arr = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V(0, .02, 0), new V(0, .02, d + .25)]), m);
+  loop.renderOrder = arr.renderOrder = 5; g.add(loop, arr); outline = g; meshes.get(id).add(g);
+  $('#sel').hidden = false; $('#selN').textContent = KIND[it.k].n;
+  $('#dW').value = Math.round(it.w * 100); $('#dD').value = Math.round(it.d * 100); $('#dH').value = Math.round(it.h * 100); $('#fC').value = it.c || KIND[it.k].c;
+}
+function wallOutline(w) {
+  const ln = lineOf(w), g = new THREE.BoxGeometry(ln.len, ln.h, ln.t + .03), e = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: accent(), depthTest: false, transparent: true }));
+  g.dispose(); e.position.set(ln.sx + ln.ux * ln.len / 2, ln.y0 + ln.h / 2, ln.sz + ln.uz * ln.len / 2); e.rotation.y = Math.atan2(-ln.uz, ln.ux); e.renderOrder = 6; return e;
+}
+function selectWall(id) {
+  clearSel(); const w = wallById(id); if (!w) return;
+  sel = { t: 'wall', id }; outline = wallOutline(w); scene.add(outline); showWallSel();
+}
+function showWallSel() {
+  if (!sel || sel.t !== 'wall') return; const w = wallById(sel.id); if (!w || removed.includes(sel.id)) { clearSel(); return; }
+  const reg = isReg(sel.id), ln = lineOf(w);
+  $('#wsel').hidden = false; $('#wN').textContent = reg ? 'Bestaande muur' : 'Nieuwe muur';
+  $('#wInfo').textContent = `Lengte ${Math.round(ln.len * 100)} cm · dikte ${Math.round(ln.t * 100)} cm${reg ? ' · uit de tekening van 1935' : ''}`;
+  $('#wDims').hidden = reg; if (!reg) { $('#wT').value = Math.round(w.t * 100); $('#wH').value = Math.round((w.h || autoH(w.lv)) * 100); }
+  $('#wC').value = (reg ? wcol[sel.id] : w.c) || WALLC; $('#wDel').textContent = reg ? 'Sloop deze muur' : 'Verwijder';
+}
+function selectDoor(id) {
+  clearSel(); const d = doors.find(x => x.id === id); if (!d) return; const w = wallById(d.w); if (!w) return;
+  sel = { t: 'door', id }; const ln = lineOf(w);
+  const g = new THREE.BoxGeometry(d.wd + .04, d.ht + .04, ln.t + .06), e = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: accent(), depthTest: false, transparent: true })); g.dispose();
+  e.position.set(ln.sx + ln.ux * d.at, ln.y0 + d.ht / 2, ln.sz + ln.uz * d.at); e.rotation.y = Math.atan2(-ln.uz, ln.ux); e.renderOrder = 6; outline = e; scene.add(e);
+  $('#dsel').hidden = false; $('#dsW').value = Math.round(d.wd * 100); $('#dsH').value = Math.round(d.ht * 100);
+}
+const curItem = () => sel && sel.t === 'item' ? items.find(i => i.id === sel.id) : null;
+const curDoor = () => sel && sel.t === 'door' ? doors.find(i => i.id === sel.id) : null;
+const snap = v => Math.round(v / .05) * .05;
+function addItem(k, from) {
+  const K = KIND[k], lv = curLv(), t = controls.target;
+  let x = snap(Math.min(8.2, Math.max(.3, t.x))), z = snap(Math.min(9.3, Math.max(-2.8, t.z)));
+  if (from) { x = from.x + .3; z = from.z + .3; }
+  while (items.some(i => i.lv === lv && Math.abs(i.x - x) < .2 && Math.abs(i.z - z) < .2)) { x += .3; z += .3; }
+  const it = from ? Object.assign({}, from, { id: uid(), x, z }) : { id: uid(), k, lv, x, z, r: 0, w: K.w, d: K.d, h: K.h };
+  items.push(it); resolve(it); remesh(it); applyVis(); selectItem(it.id); commit();
+  toast(`${K.n} geplaatst; sleep hem naar zijn plek`);
+}
+function rotateSel(dr) { const it = curItem(); if (!it) return; it.r = ((it.r + dr) % 360 + 360) % 360; resolve(it); place(meshes.get(it.id), it); commit(); }
+function delSel() {
+  if (!sel) return;
+  if (sel.t === 'item') { const it = curItem(); const g = meshes.get(it.id); clearSel(); furn.remove(g); dispose(g); meshes.delete(it.id); items = items.filter(i => i !== it); commit(); toast(`${KIND[it.k].n} verwijderd`); }
+  else if (sel.t === 'door') { const id = sel.id; clearSel(); doors = doors.filter(d => d.id !== id); rebuildBuild(); commit(); toast('Deur verwijderd'); }
+  else if (sel.t === 'wall') { const id = sel.id; clearSel(); if (isReg(id)) { removed.push(id); toast('Muur gesloopt; ↶ zet hem terug'); } else { walls = walls.filter(w => w.id !== id); toast('Muur verwijderd'); } doors = doors.filter(d => d.w !== id); rebuildBuild(); commit(); }
+}
+for (const [id, key] of [['#dW', 'w'], ['#dD', 'd'], ['#dH', 'h']]) $(id).addEventListener('change', e => { const it = curItem(); const v = parseFloat(e.target.value); if (!it || !(v > 0)) return; it[key] = Math.min(8, Math.max(.01, v / 100)); resolve(it); remesh(it); applyVis(); selectItem(it.id); commit(); });
+$('#fC').addEventListener('change', e => { const it = curItem(); if (!it) return; it.c = e.target.value; remesh(it); applyVis(); selectItem(it.id); commit(); });
+$$('[data-r]').forEach(b => b.addEventListener('click', () => rotateSel(+b.dataset.r)));
+$('#del').addEventListener('click', delSel); $('#wDel').addEventListener('click', delSel); $('#dDel').addEventListener('click', delSel);
+$('#dup').addEventListener('click', () => { const it = curItem(); if (it) addItem(it.k, it); });
+$$('[data-x]').forEach(b => b.addEventListener('click', clearSel));
+for (const [id, key] of [['#wT', 't'], ['#wH', 'h']]) $(id).addEventListener('change', e => { const w = walls.find(x => sel && x.id === sel.id); const v = parseFloat(e.target.value); if (!w || !(v > 0)) return; w[key] = v / 100; rebuildBuild(); selectWall(w.id); commit(); });
+$('#wC').addEventListener('input', e => { if (!sel || sel.t !== 'wall') return; paintWall(sel.id, e.target.value, false); });
+$('#wC').addEventListener('change', () => commit());
+$('#wDoor').addEventListener('click', () => { if (!sel || sel.t !== 'wall') return; const ln = lineOf(wallById(sel.id)); addDoor(sel.id, ln.len / 2); });
+for (const [id, key] of [['#dsW', 'wd'], ['#dsH', 'ht']]) $(id).addEventListener('change', e => { const d = curDoor(); const v = parseFloat(e.target.value); if (!d || !(v > 0)) return; d[key] = v / 100; clampDoor(d); rebuildBuild(); selectDoor(d.id); commit(); });
+$('#dFlip').addEventListener('click', () => { const d = curDoor(); if (!d) return; d.f = (d.f + 1) & 3; rebuildBuild(); selectDoor(d.id); commit(); });
+$$('[data-mv]').forEach(b => b.addEventListener('click', () => { const d = curDoor(); if (!d) return; d.at += +b.dataset.mv / 100; clampDoor(d); rebuildBuild(); selectDoor(d.id); commit(); }));
+function clampDoor(d) { const w = wallById(d.w); if (!w) return; const ln = lineOf(w); d.wd = Math.min(d.wd, ln.len - .02); d.ht = Math.min(d.ht, ln.h - .03); d.at = Math.min(ln.len - d.wd / 2, Math.max(d.wd / 2, d.at)); }
+function addDoor(wid, at) {
+  const d = { id: uid(), w: wid, at, wd: (+$('#ndW').value || 83) / 100, ht: (+$('#ndH').value || 211) / 100, f: 0 };
+  clampDoor(d); doors.push(d); rebuildBuild(); selectDoor(d.id); commit(); toast('Deur geplaatst; tik hem aan om hem aan te passen');
+}
+function paintWall(id, c, doCommit = true) { if (isReg(id)) wcol[id] = c; else { const w = walls.find(x => x.id === id); if (w) w.c = c; } rebuildBuild(); if (doCommit) commit(); }
+
+/* ---------- muur tekenen ---------- */
+let wStart = null; const preview = new THREE.Group(); scene.add(preview);
+function faceSnap(x, z, lv) {
+  let bx = null, bz = null, dx = .09, dz = .09;
+  const faces = [];
+  for (const r of REG) if (r.lv === lv && !removed.includes(r.id)) { if (r.axis === 'x') faces.push(['z', r.c1, r.a1, r.a2], ['z', r.c2, r.a1, r.a2], ['x', r.a1, r.c1, r.c2], ['x', r.a2, r.c1, r.c2]); else faces.push(['x', r.c1, r.a1, r.a2], ['x', r.c2, r.a1, r.a2], ['z', r.a1, r.c1, r.c2], ['z', r.a2, r.c1, r.c2]); }
+  for (const [ax, v, lo, hi] of faces) { if (ax === 'x' && z > lo - .3 && z < hi + .3 && Math.abs(x - v) < dx) { dx = Math.abs(x - v); bx = v; } if (ax === 'z' && x > lo - .3 && x < hi + .3 && Math.abs(z - v) < dz) { dz = Math.abs(z - v); bz = v; } }
+  return [bx ?? x, bz ?? z];
+}
+function wallPoint(e) {
+  setRay(e); const lv = curLv(), p = planeHit(lvY(lv)); if (!p) return null;
+  let x = snap(p.x), z = snap(p.z);
+  [x, z] = faceSnap(p.x, p.z, lv).map((v, i) => v === (i ? p.z : p.x) ? (i ? z : x) : v);
+  for (const w of walls) if (w.lv === lv) for (const [ex, ez] of [[w.x1, w.z1], [w.x2, w.z2]]) if (Math.hypot(ex - p.x, ez - p.z) < .15) { x = ex; z = ez; }
+  if (wStart && $('#nO').checked) { if (Math.abs(x - wStart[0]) > Math.abs(z - wStart[1])) z = wStart[1]; else x = wStart[0]; }
+  return [Math.round(x * 1000) / 1000, Math.round(z * 1000) / 1000];
+}
+function showPreview(p) {
+  while (preview.children.length) { const c = preview.children.pop(); c.geometry && c.geometry.dispose(); }
+  if (!wStart) return; const y = lvY(curLv()), m = new THREE.MeshBasicMaterial({ color: accent(), transparent: true, opacity: .5, depthTest: false });
+  const dot = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .02, 20), m); dot.position.set(wStart[0], y + .02, wStart[1]); dot.renderOrder = 7; preview.add(dot);
+  if (p) { const t = (+$('#nT').value || 10) / 100, len = Math.hypot(p[0] - wStart[0], p[1] - wStart[1]); if (len > .02) { const b = new THREE.Mesh(new THREE.BoxGeometry(len, .04, t), m); b.position.set((p[0] + wStart[0]) / 2, y + .03, (p[1] + wStart[1]) / 2); b.rotation.y = Math.atan2(-(p[1] - wStart[1]), p[0] - wStart[0]); b.renderOrder = 7; preview.add(b); toast(`${Math.round(len * 100)} cm`, 900); } }
+}
+function wallTap(e) {
+  const p = wallPoint(e); if (!p) return;
+  if (!wStart) { wStart = p; showPreview(null); toast('Tik nu het eindpunt'); return; }
+  const len = Math.hypot(p[0] - wStart[0], p[1] - wStart[1]);
+  if (len < .05) { endWall(); return; }
+  const w = { id: uid(), lv: curLv(), x1: wStart[0], z1: wStart[1], x2: p[0], z2: p[1], t: (+$('#nT').value || 10) / 100, h: $('#nH').value ? +$('#nH').value / 100 : null, c: null };
+  walls.push(w); rebuildBuild(); commit(); wStart = p; showPreview(null);
+  toast(`Muur van ${Math.round(len * 100)} cm geplaatst; tik door of kies Klaar`);
+}
+function endWall() { wStart = null; showPreview(null); }
+$('#nDone').addEventListener('click', () => { endWall(); toast('Muur tekenen gestopt'); });
+
+/* ---------- gereedschap ---------- */
+function setTool(t) {
+  tool = t; endWall(); $$('.tools button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t));
+  for (const p of ['meubel', 'muur', 'deur', 'verf']) $('#p-' + p).hidden = p !== t;
+  clearSel();
+  if (t === 'muur') { if (mode === 'huis') setMode('0'); view('top'); toast('Tik het beginpunt van de muur'); }
+  if (t === 'deur') toast('Tik op een muur voor een deur');
+  if (t === 'verf') toast('Kies een kleur en tik op een muur of vloer');
+}
+$$('.tools button').forEach(b => b.addEventListener('click', () => setTool(b.dataset.t)));
+const PAL = ['#f2f0ea', '#ffffff', '#e8dcc4', '#d9c9b0', '#c9d3c0', '#9fb39a', '#a9b8c4', '#6f8597', '#d9b8a3', '#b5654a', '#e3c565', '#5b6770', '#2f3439'];
+let paint = '#f2f0ea', finSel = 'wood';
+function renderPaint() {
+  $('#pal').innerHTML = PAL.map(c => `<button type="button" style="background:${c}" aria-label="Kleur ${c}" aria-pressed="${c === paint}" data-c="${c}"></button>`).join('') + `<input type="color" id="palC" value="${paint}" aria-label="Eigen kleur">`;
+  $('#fins').innerHTML = FIN.map(f => `<button type="button" data-f="${f[0]}" aria-pressed="${f[0] === finSel}"><i style="background:${f[4] || paint}"></i>${f[1]}</button>`).join('');
+}
+$('#pal').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { paint = b.dataset.c; renderPaint(); } });
+$('#pal').addEventListener('input', e => { if (e.target.id === 'palC') { paint = e.target.value; $$('#pal [data-c]').forEach(b => b.setAttribute('aria-pressed', 'false')); } });
+$('#fins').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { finSel = b.dataset.f; renderPaint(); } });
+renderPaint();
+$('#allW').addEventListener('click', () => { const lv = curLv(); for (const r of REG) if (r.lv === lv) wcol[r.id] = paint; for (const w of walls) if (w.lv === lv) w.c = paint; rebuildBuild(); commit(); toast('Alle muren geverfd'); });
+$('#allF').addEventListener('click', () => { const lv = curLv(); for (const id in FLOORS) if (FLOORS[id][0].userData.lv === lv) floors[id] = { m: finSel, c: paint }; applyFloors(); commit(); toast('Alle vloeren vervangen'); });
+
+/* ---------- camera & bediening ---------- */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), dragPlane = new THREE.Plane();
+let drag = null, down = null, anim = null;
+function setRay(e) { const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, camera); }
+function pickItem() {
+  const objs = [...meshes.entries()].filter(([id, g]) => { const it = items.find(i => i.id === id); return g.visible && (mode === 'huis' || String(it.lv) === mode); }).map(e => e[1]);
+  const hit = ray.intersectObjects(objs, true).find(h => h.object.type === 'Mesh');
+  if (!hit) return null; let o = hit.object; while (o && !o.userData.id) o = o.parent;
+  return o ? items.find(i => i.id === o.userData.id) : null;
+}
+function pickBuild() {
+  const lv = curLv(), objs = [DYN[lv]];
+  if (lv === 0) objs.push(G0); if (lv === 1) objs.push(G1); if (lv === -1) objs.push(BASE);
+  const hits = ray.intersectObjects(objs, true).filter(h => h.point.y <= cut.constant + .01 && (h.object.userData.wall || h.object.userData.door || h.object.userData.room));
+  const first = hits[0], dh = hits.find(x => x.object.userData.door); const h = dh && first && dh.distance - first.distance < .3 ? dh : first;
+  if (!h) return null; return { ...h.object.userData, point: h.point };
+}
+const planeHit = y => { dragPlane.set(new V(0, 1, 0), -y); return ray.ray.intersectPlane(dragPlane, new V()); };
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  setRay(e);
+  if (tool === 'meubel') {
+    const it = pickItem();
+    if (it) {
+      const p = planeHit(lvY(it.lv)); if (!p) return;
+      controls.enabled = false; selectItem(it.id);
+      drag = { it, pid: e.pointerId, ox: p.x - it.x, oz: p.z - it.z, moved: false };
+      canvas.setPointerCapture(e.pointerId); hideTipSoon(); return;
+    }
+  }
+  down = { x: e.clientX, y: e.clientY };
+});
+canvas.addEventListener('pointermove', e => {
+  if (drag && e.pointerId === drag.pid) {
+    setRay(e); const p = planeHit(lvY(drag.it.lv)); if (!p) return;
+    const it = drag.it, tx = snap(Math.min(11, Math.max(-2.5, p.x - drag.ox))), tz = snap(Math.min(12, Math.max(-4.5, p.z - drag.oz)));
+    if (!colOn || isRug(it)) { it.x = tx; it.z = tz; }
+    else for (let n = 0; n < 160; n++) { // in kleine stapjes schuiven, zodat een meubel niet door een muur springt
+      const dx = tx - it.x, dz = tz - it.z, dd = Math.hypot(dx, dz); if (dd < .002) break;
+      const k = Math.min(1, .04 / dd); const ox = it.x, oz = it.z; it.x += dx * k; it.z += dz * k; resolve(it);
+      if (Math.hypot(it.x - ox, it.z - oz) < .0005) break;
+    }
+    place(meshes.get(it.id), it); drag.moved = true; return;
+  }
+  if (tool === 'muur' && wStart && e.pointerType === 'mouse') showPreview(wallPoint(e));
+});
+const endDrag = e => {
+  if (drag && e.pointerId === drag.pid) { controls.enabled = true; if (drag.moved) commit(); drag = null; return; }
+  if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6) tap(e);
+  down = null;
+};
+function tap(e) {
+  setRay(e);
+  if (tool === 'muur') { wallTap(e); return; }
+  const h = pickBuild();
+  if (tool === 'deur') {
+    if (!h || !h.wall) { toast('Tik precies op een muur'); return; }
+    const ln = lineOf(wallById(h.wall)); const at = (h.point.x - ln.sx) * ln.ux + (h.point.z - ln.sz) * ln.uz; addDoor(h.wall, at); return;
+  }
+  if (tool === 'verf') {
+    if (h && h.wall) { paintWall(h.wall, paint); toast('Muur geverfd'); }
+    else if (h && h.room) { floors[h.room] = { m: finSel, c: paint }; applyFloors(); commit(); toast('Vloer gelegd'); }
+    return;
+  }
+  if (h && h.door) selectDoor(h.door); else if (h && h.wall) selectWall(h.wall); else clearSel();
+}
+canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', e => { if (drag) { controls.enabled = true; drag = null; } down = null; });
+
+const controls = new THREE.OrbitControls(camera, canvas);
+Object.assign(controls, { enableDamping: true, dampingFactor: .09, maxPolarAngle: 1.48, minDistance: 2.5, maxDistance: 70 });
+
+function focus() { return mode === '-1' ? new V(6.4, -2.0, 7.6) : mode === '1' ? new V(4.2, FL, 4.8) : mode === 'huis' ? new V(4.2, 2.6, 3.4) : new V(4.2, 0, 3.4); }
+function flyTo(pos, tgt) {
+  const p0 = camera.position.clone(), t0 = controls.target.clone(), start = performance.now(), dur = reduce ? 0 : 600;
+  anim = now => { let k = dur ? Math.min(1, (now - start) / dur) : 1; const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; camera.position.lerpVectors(p0, pos, e); controls.target.lerpVectors(t0, tgt, e); if (k >= 1) anim = null; };
+}
+function view(style) {
+  vstyle = style; $('#v3d').setAttribute('aria-pressed', style === '3d'); $('#vtop').setAttribute('aria-pressed', style === 'top');
+  const t = focus(), port = camera.aspect < .85, far = mode === 'huis' ? 1.25 : mode === '-1' ? .6 : 1;
+  if (style === 'top') { const k = (port ? 2.15 : 1.3) * far; flyTo(new V(t.x, t.y + 17 * k, t.z + .01), t); }
+  else { const k = (port ? 1.75 : 1.05) * far; flyTo(new V(t.x - 8 * k, t.y + 11 * k, t.z + 14 * k), t); }
+}
+$('#v3d').addEventListener('click', () => view('3d'));
+$('#vtop').addEventListener('click', () => view('top'));
+
+function applyVis() {
+  G1.visible = GR.visible = mode === '1' || mode === 'huis';
+  for (const it of items) { const g = meshes.get(it.id); if (g) g.visible = mode === '-1' ? it.lv === -1 : mode === '0' ? it.lv <= 0 : true; }
+  cut.constant = mode === 'huis' ? 1000 : lvY(+mode) + cutH;
+}
+function setMode(m) {
+  mode = m; $$('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
+  $('#cutWrap').hidden = m === 'huis'; endWall();
+  if (sel) clearSel();
+  applyVis(); view(vstyle);
+}
+$$('.seg button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.m)));
+$('#cut').addEventListener('input', e => { cutH = +e.target.value; $('#cutO').textContent = cutH.toFixed(1).replace('.', ',') + ' m'; applyVis(); });
+
+/* ---------- catalogus ---------- */
+let cat = 'Zitten';
+function renderCats() {
+  $('#cats').innerHTML = Object.keys(CAT).map(c => `<button type="button" role="tab" aria-selected="${c === cat}" data-c="${c}">${c}</button>`).join('');
+  $('#items').innerHTML = CAT[cat].map(([k, n, , w, d]) => { const s = 34 / Math.max(w, d), rw = Math.max(3, w * s), rd = Math.max(3, d * s); return `<button type="button" class="it" data-k="${k}"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="${(40 - rw) / 2}" y="${(40 - rd) / 2}" width="${rw}" height="${rd}" rx="2" fill="${KIND[k].c}" stroke="currentColor" stroke-width="1.2"/></svg><span>${n}</span><small>${w}×${d}</small></button>`; }).join('');
+}
+$('#cats').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { cat = b.dataset.c; renderCats(); } });
+$('#items').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) addItem(b.dataset.k); });
+renderCats();
+
+/* ---------- melding, dialogen, toetsen ---------- */
+let tipT; function toast(msg, ms = 2200) { const t = $('#tip'); t.textContent = msg; t.classList.add('on'); clearTimeout(tipT); tipT = setTimeout(() => t.classList.remove('on'), ms); }
+function hideTipSoon() { clearTimeout(tipT); tipT = setTimeout(() => $('#tip').classList.remove('on'), 400); }
+const openM = id => { $(id).hidden = false; const f = $(id).querySelector('button'); f && f.focus(); };
+$$('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.hidden = true; }));
+$('#helpB').addEventListener('click', () => openM('#helpM'));
+let wipeArm = false;
+$('#saveB').addEventListener('click', () => { $('#json').value = snapshot(); wipeArm = false; $('#wipeB').textContent = 'Alles wissen'; openM('#saveM'); });
+$('#copyB').addEventListener('click', async () => { const ta = $('#json'); try { await navigator.clipboard.writeText(ta.value); toast('Gekopieerd'); } catch (e) { ta.select(); toast('Tekst is geselecteerd; kopieer hem zelf'); } });
+$('#loadB').addEventListener('click', () => { try { loadState(JSON.parse($('#json').value)); rebuildAll(); rebuildBuild(); commit(); $('#saveM').hidden = true; toast(`Ontwerp geladen: ${items.length} meubels, ${walls.length} muren`); } catch (e) { toast('Die tekst herken ik niet als ontwerp'); } });
+$('#restB').addEventListener('click', () => { if (!removed.length) { toast('Er zijn geen muren gesloopt'); return; } removed = []; rebuildBuild(); commit(); $('#saveM').hidden = true; toast('Gesloopte muren staan er weer'); });
+$('#wipeB').addEventListener('click', () => { if (!wipeArm) { wipeArm = true; $('#wipeB').textContent = 'Zeker? Tik nogmaals'; return; } items = []; walls = []; doors = []; removed = []; wcol = {}; floors = {}; rebuildAll(); rebuildBuild(); commit(); $('#saveM').hidden = true; toast('Alles gewist; ↶ zet het terug'); });
+$('#undo').addEventListener('click', undo);
+addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea')) return;
+  if (e.key === 'Escape') { $$('.modal').forEach(m => m.hidden = true); if (wStart) endWall(); else clearSel(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+  else if (e.key === 'r' || e.key === 'R') rotateSel(e.shiftKey ? -15 : 90);
+  else if (e.key === 'Delete' || e.key === 'Backspace') { if (sel) { e.preventDefault(); delSel(); } }
+});
+
+/* ---------- thema, formaat, lus ---------- */
+function theme() { scene.background = new THREE.Color(css('--scene')); groundMat.color.set(css('--ground')); roadMat.color.set(css('--road')); }
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
+new MutationObserver(theme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+theme();
+let first = true;
+const ro = new ResizeObserver(() => { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (first) { first = false; const t = focus(); controls.target.copy(t); const k = camera.aspect < .85 ? 1.75 : 1.05; camera.position.set(t.x - 8 * k, t.y + 11 * k, t.z + 14 * k); } });
+ro.observe(stage);
+setCol(colOn);
+rebuildBuild(); rebuildAll();
+$('#undo').disabled = true;
+toast('Kies Meubels, Muren, Deuren of Verf onderin', 4200);
+function loop(now) { requestAnimationFrame(loop); if (anim) anim(now); controls.update(); renderer.render(scene, camera); }
+requestAnimationFrame(loop);
+}
+}
+</script>
+</body>
+</html>
