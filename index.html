@@ -79,6 +79,7 @@ button{cursor:pointer}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .row .ib{flex:1 1 auto}
 .ib.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+a.ib{text-decoration:none;color:inherit}a.ib.pri{color:var(--accent-ink)}
 .ib.warn{color:var(--danger);border-color:currentColor}
 @media(max-width:600px){.seg{order:3;width:100%}.seg button{flex:1 1 auto;padding:0 6px;font-size:13px}.ttl h1{font-size:20px}.acts{margin-left:auto}}
 @media(min-width:900px){.app{grid-template-columns:minmax(0,1fr) 360px;grid-template-rows:auto minmax(0,1fr)}.top{grid-column:1/-1}.dock{grid-row:2;grid-column:2;border-top:0;border-left:1px solid var(--line);max-height:none}.items{flex-wrap:wrap;overflow:visible}.it{width:calc(50% - 4px);grid-template-columns:40px 1fr;justify-items:start;text-align:left;align-items:center;column-gap:10px}.it svg{grid-row:span 2}.cats{flex-wrap:wrap}}
@@ -249,15 +250,33 @@ button{cursor:pointer}
   </div>
 </div>
 
+<div class="modal" id="shareM" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="shareT">
+    <h2 id="shareT">Gedeeld ontwerp</h2>
+    <p id="shareInfo">Iemand heeft een ontwerp met je gedeeld.</p>
+    <p class="note">Je eigen ontwerp wordt vervangen. Het wordt eerst bewaard: via Bewaren → Vorig ontwerp terug zet je het terug.</p>
+    <div class="row"><button type="button" class="ib pri" id="shareLoad">Laden</button><button type="button" class="ib" id="shareNo">Annuleren</button></div>
+  </div>
+</div>
+
 <div class="modal" id="saveM" hidden>
   <div class="card" role="dialog" aria-modal="true" aria-labelledby="saveT">
     <h2 id="saveT">Bewaren en overzetten</h2>
+    <p class="sub">Delen</p>
+    <p>Stuur je ontwerp als link. Wie erop tikt, ziet het model met jouw inrichting.</p>
+    <div class="row">
+      <a class="ib pri" id="waB" href="#" target="_blank" rel="noopener">Delen via WhatsApp</a>
+      <button type="button" class="ib" id="linkB">Kopieer link</button>
+    </div>
+    <p class="note" id="linkInfo"></p>
+    <p class="sub" style="margin-top:16px">Als tekst</p>
     <p>Je ontwerp (meubels, muren, deuren, kleuren) staat automatisch in deze browser. Voor een ander apparaat: kopieer de tekst hieronder en plak hem daar terug in dit vak.</p>
     <textarea id="json" spellcheck="false" aria-label="Ontwerp als tekst"></textarea>
     <div class="row">
       <button type="button" class="ib pri" id="copyB">Kopieer</button>
       <button type="button" class="ib" id="loadB">Laad uit tekst</button>
       <button type="button" class="ib" id="restB">Gesloopte muren terug</button>
+      <button type="button" class="ib" id="backB">Vorig ontwerp terug</button>
       <button type="button" class="ib warn" id="wipeB">Alles wissen</button>
       <button type="button" class="ib" data-close>Sluiten</button>
     </div>
@@ -1002,7 +1021,70 @@ const openM = id => { $(id).hidden = false; const f = $(id).querySelector('butto
 $$('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.hidden = true; }));
 $('#helpB').addEventListener('click', () => openM('#helpM'));
 let wipeArm = false;
-$('#saveB').addEventListener('click', () => { $('#json').value = snapshot(); wipeArm = false; $('#wipeB').textContent = 'Alles wissen'; openM('#saveM'); });
+$('#saveB').addEventListener('click', () => { $('#json').value = snapshot(); wipeArm = false; $('#wipeB').textContent = 'Alles wissen'; openM('#saveM'); makeLink(); });
+
+/* ---------- delen via link ---------- */
+// Compacte vorm: maten in cm, deuren verwijzen naar muren via hun volgnummer; daarna deflate + base64url in de #ontwerp=-link.
+const SITE = 'https://grenburg.github.io/VRG16/';
+const cm = v => Math.round(v * 100);
+function compact() {
+  const wi = {}; walls.forEach((w, i) => wi[w.id] = 'w' + i);
+  return { v: 3,
+    i: items.map(it => { const K = KIND[it.k], a = [it.k, it.lv, cm(it.x), cm(it.z), Math.round(it.r)]; const dims = [cm(it.w), cm(it.d), cm(it.h)]; if (it.c || dims.join() !== [cm(K.w), cm(K.d), cm(K.h)].join()) a.push(...dims); if (it.c) a.push(it.c.slice(1)); return a; }),
+    w: walls.map(w => { const a = [w.lv, cm(w.x1), cm(w.z1), cm(w.x2), cm(w.z2), cm(w.t), w.h ? cm(w.h) : 0]; if (w.c) a.push(w.c.slice(1)); return a; }),
+    d: doors.filter(d => wi[d.w] || isReg(d.w)).map(d => [wi[d.w] || d.w, cm(d.at), cm(d.wd), cm(d.ht), d.f]),
+    x: removed, c: Object.fromEntries(Object.entries(wcol).map(([k, v]) => [k, v.slice(1)])), f: Object.fromEntries(Object.entries(floors).map(([k, v]) => [k, v.m + (v.m === 'effen' ? v.c : '')])) };
+}
+function expand(o) {
+  const ids = (o.w || []).map(() => uid());
+  return {
+    items: (o.i || []).map(a => { const K = KIND[a[0]] || KIND.blok; return { id: uid(), k: KIND[a[0]] ? a[0] : 'blok', lv: a[1], x: a[2] / 100, z: a[3] / 100, r: a[4] || 0, w: a[5] ? a[5] / 100 : K.w, d: a[6] ? a[6] / 100 : K.d, h: a[7] ? a[7] / 100 : K.h, ...(a[8] ? { c: '#' + a[8] } : {}) }; }),
+    walls: (o.w || []).map((a, n) => ({ id: ids[n], lv: a[0], x1: a[1] / 100, z1: a[2] / 100, x2: a[3] / 100, z2: a[4] / 100, t: a[5] / 100, h: a[6] ? a[6] / 100 : null, c: a[7] ? '#' + a[7] : null })),
+    doors: (o.d || []).map(a => ({ id: uid(), w: a[0][0] === 'w' ? ids[+a[0].slice(1)] : a[0], at: a[1] / 100, wd: a[2] / 100, ht: a[3] / 100, f: a[4] || 0 })),
+    removed: o.x || [], wcol: Object.fromEntries(Object.entries(o.c || {}).map(([k, v]) => [k, '#' + v])),
+    floors: Object.fromEntries(Object.entries(o.f || {}).map(([k, v]) => [k, v.startsWith('effen') ? { m: 'effen', c: v.slice(5) } : { m: v, c: '#ffffff' }]))
+  };
+}
+const b64u = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = str => { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, c => c.charCodeAt(0)); };
+async function pipe(bytes, stream) { const out = new Response(new Blob([bytes]).stream().pipeThrough(stream)); return new Uint8Array(await out.arrayBuffer()); }
+async function encodeDesign() {
+  const raw = new TextEncoder().encode(JSON.stringify(compact()));
+  if (window.CompressionStream) { try { return '1' + b64u(await pipe(raw, new CompressionStream('deflate-raw'))); } catch (e) { } }
+  return '0' + b64u(raw);
+}
+async function decodeDesign(code) {
+  let bytes = unb64u(code.slice(1));
+  if (code[0] === '1') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'));
+  return expand(JSON.parse(new TextDecoder().decode(bytes)));
+}
+let shareUrl = '';
+async function makeLink() {
+  $('#linkInfo').textContent = 'Link wordt gemaakt…';
+  try {
+    shareUrl = SITE + '#ontwerp=' + await encodeDesign();
+    $('#waB').href = 'https://wa.me/?text=' + encodeURIComponent('Ons ontwerp voor het huis aan de Van Reede Ginkellaan: ' + shareUrl);
+    $('#linkInfo').textContent = `Link van ${shareUrl.length} tekens · ${items.length} meubels, ${walls.length} muren, ${doors.length} deuren`;
+  } catch (e) { $('#linkInfo').textContent = 'Het lukte niet om een link te maken in deze browser.'; }
+}
+$('#linkB').addEventListener('click', async () => { try { await navigator.clipboard.writeText(shareUrl); toast('Link gekopieerd; plak hem in WhatsApp'); } catch (e) { const ta = $('#json'); ta.value = shareUrl; ta.select(); toast('Link staat geselecteerd in het tekstvak; kopieer hem zelf'); } });
+const BACKUP = 'vrg1935-ontwerp-backup';
+$('#backB').addEventListener('click', () => { try { const b = localStorage.getItem(BACKUP); if (!b) { toast('Er is geen vorig ontwerp bewaard'); return; } loadState(JSON.parse(b)); rebuildAll(); rebuildBuild(); commit(); $('#saveM').hidden = true; toast('Vorig ontwerp teruggezet'); } catch (e) { toast('Vorig ontwerp kon niet geladen worden'); } });
+let pending = null;
+function clearHash() { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { try { location.hash = ''; } catch (e2) { } } }
+async function checkShared() {
+  const m = /[#&]ontwerp=([01][A-Za-z0-9_-]+)/.exec(location.hash); if (!m) return;
+  try { pending = await decodeDesign(m[1]); } catch (e) { clearHash(); toast('Deze ontwerplink is beschadigd of onvolledig'); return; }
+  $('#shareInfo').textContent = `Iemand heeft een ontwerp met je gedeeld: ${pending.items.length} meubels, ${pending.walls.length} muren en ${pending.doors.length} deuren.`;
+  openM('#shareM');
+}
+$('#shareLoad').addEventListener('click', () => {
+  if (!pending) return;
+  try { localStorage.setItem(BACKUP, snapshot()); } catch (e) { }
+  loadState(pending); pending = null; rebuildAll(); rebuildBuild(); commit(); clearHash(); $('#shareM').hidden = true; toast('Gedeeld ontwerp geladen');
+});
+$('#shareNo').addEventListener('click', () => { pending = null; clearHash(); $('#shareM').hidden = true; });
+addEventListener('hashchange', checkShared);
 $('#copyB').addEventListener('click', async () => { const ta = $('#json'); try { await navigator.clipboard.writeText(ta.value); toast('Gekopieerd'); } catch (e) { ta.select(); toast('Tekst is geselecteerd; kopieer hem zelf'); } });
 $('#loadB').addEventListener('click', () => { try { loadState(JSON.parse($('#json').value)); rebuildAll(); rebuildBuild(); commit(); $('#saveM').hidden = true; toast(`Ontwerp geladen: ${items.length} meubels, ${walls.length} muren`); } catch (e) { toast('Die tekst herken ik niet als ontwerp'); } });
 $('#restB').addEventListener('click', () => { if (!removed.length) { toast('Er zijn geen muren gesloopt'); return; } removed = []; rebuildBuild(); commit(); $('#saveM').hidden = true; toast('Gesloopte muren staan er weer'); });
@@ -1025,7 +1107,7 @@ let first = true;
 const ro = new ResizeObserver(() => { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (first) { first = false; const t = focus(); controls.target.copy(t); const k = camera.aspect < .85 ? 1.75 : 1.05; camera.position.set(t.x - 8 * k, t.y + 11 * k, t.z + 14 * k); } });
 ro.observe(stage);
 setCol(colOn);
-rebuildBuild(); rebuildAll();
+rebuildBuild(); rebuildAll(); checkShared();
 $('#undo').disabled = true;
 toast('Kies Meubels, Muren, Deuren of Verf onderin', 4200);
 function loop(now) { requestAnimationFrame(loop); if (anim) anim(now); controls.update(); renderer.render(scene, camera); }

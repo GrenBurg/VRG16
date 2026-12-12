@@ -12,7 +12,7 @@ Open `index.html` in een browser (of via GitHub Pages). Alles staat in één bes
 - **Muren:** nieuwe muren tekenen (begin- en eindpunt, haaks, dikte en hoogte), bestaande muren slopen.
 - **Deuren:** in nieuwe en bestaande muren plaatsen; breedte, hoogte, plek en draairichting aanpassen.
 - **Verf:** muren een kleur geven en vloeren vervangen (eiken, noten, grijs eiken, tegels, beton, effen).
-- Ontwerp wordt in de browser bewaard; via *Bewaren* kopieer je het als tekst naar een ander apparaat.
+- Ontwerp wordt in de browser bewaard. Via *Bewaren → Delen via WhatsApp* of *Kopieer link* stuur je het als link (`#ontwerp=…`, ingepakt met deflate); wie de link opent kan het ontwerp laden. Het eigen ontwerp wordt dan eerst als backup bewaard (*Vorig ontwerp terug*).
 
 ## Maatvoering
 
