@@ -11,6 +11,7 @@ Open `index.html` in een browser (of via GitHub Pages). Alles staat in één bes
 - **Botsen aan/uit:** meubels stoppen tegen muren en andere meubels en sluiten er precies op aan.
 - **Muren:** nieuwe muren tekenen (begin- en eindpunt, haaks, dikte en hoogte), bestaande muren slopen.
 - **Deuren:** in nieuwe en bestaande muren plaatsen; breedte, hoogte, plek en draairichting aanpassen.
+- **Volledig scherm:** knop in het 3D-beeld toont alleen het model, zonder interface; ✕ of Esc om terug te gaan.
 - **Verf:** muren een kleur geven en vloeren vervangen (eiken, noten, grijs eiken, tegels, beton, effen).
 - Ontwerp wordt in de browser bewaard. Via *Bewaren → Delen via WhatsApp* of *Kopieer link* stuur je het als link (`#ontwerp=…`, ingepakt met deflate); wie de link opent kan het ontwerp laden. Het eigen ontwerp wordt dan eerst als backup bewaard (*Vorig ontwerp terug*).
 
